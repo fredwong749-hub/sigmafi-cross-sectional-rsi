@@ -1,0 +1,24 @@
+# Evaluator thresholds — engineering starting points, freeze after placebo calibration
+horizon_days: 5
+rebalance: weekly
+ic:
+  mean_ic_min: 0.018
+  icir_min: 0.20
+  t_nw_screen: 3.5
+  t_nw_live: 4.0
+  newey_west_lags: 4
+portfolio:
+  net_sharpe_min: 0.6
+  weekly_one_way_turnover_max: 0.50
+  cost_share_of_gross_max: 0.50
+multiple_testing:
+  dsr_screen: 0.95
+  dsr_live: 0.99
+  pbo_max: 0.2
+  fdr_q: 0.10
+costs:
+  impact_y: 0.5
+  borrow_fee_annual_ban: 0.10
+placebo:
+  random_expressions: 1000
+  max_screen_pass_rate: 0.01
