@@ -138,7 +138,11 @@ def main():
 
         for local, rel in jobs:
             dbx_path = f"{BASE}/{rel}"
-            digest, size = sha256(local), local.stat().st_size
+            try:
+                digest, size = sha256(local), local.stat().st_size
+            except FileNotFoundError:
+                print(f"skip vanished (concurrent download?) {rel}", file=sys.stderr)
+                continue
             if state.get(dbx_path, {}).get("sha256") == digest:
                 skipped += 1; continue
             print(f"{'DRY ' if args.dry_run else ''}UPLOAD {rel} ({size/1e6:.2f} MB)")
