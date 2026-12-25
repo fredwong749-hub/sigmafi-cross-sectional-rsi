@@ -598,3 +598,8 @@ borrow 日频开源替代、预期 PIT 历史、指数成分开源重建、期�
 - ZipLime 四集复查：三集 head=pin；13F head 仍为 990c70ab（自 20261225c 后无新 movement）。
 - **13F revision 行级对账完成，结论 SAFE to upgrade**：tree 级 395→395 文件、净 −260 字节，变更仅 14 个 managers 分区 parquet + manifest.json（manifest 仅 generated_at 变化）；行级 diff（327,323 行、schema/行数全等）：7,366 行仅 rank/prev_rank 变化（rank 重算），3 对行重归属（2 个零股占位 + 1 个真实 HLS 仓位行）；shares/value/weight/knowledge_date 零变化；holdings/filings 380 文件 byte-identical，curated holdings_13f/filings_13f 不受影响。对账下载 14 文件 10,952,866 B 入 warehouse/raw/ziplime/recon-13f-990c70ab/（带 sha256 manifest）。**pin 未升级**——升级动作（改 ziplime_pins.yaml + download_ziplime.py + 换本地副本）留待 Dropbox 打包完成且 FongFong/Astra 确认后单独执行；升级后只需重跑 managers 派生校验并抽查 3 行重归属。
 - FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200/206，last-modified 未变），未下载，下轮继续复探（圣诞假期可能推迟发布）。
+
+## 19. 2026-12-25 12:33 CST 轮次更新（详见 survey-ziplime-revisions-20261225e.md / survey-finra-20261225e.md / survey-eventwren-snapshot-20261225.md）
+- ZipLime 四集复查（HF API 全 200）：fundamentals/insider/security-master 三集 head=pin；13F head 仍为 990c70ab（lastModified 2026-12-25T09:23Z）未再移动，未升级（待 Dropbox 打包收尾 + FongFong/Astra 确认）。
+- FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200/206 未变），未下载，下轮继续复探。
+- Eventwren 首期周频前向存档完成：warehouse/raw/eventwren/snapshot-20261225/（HF revision ec401309，events 9,462 行/filings 4,277 行/changes 4,277 行/notable 298 行，manifest 带 sha256）；窗口 filed 2026-11-20→12-18 与 hunt3 样本 byte-identical——上游自 2026-12-20 未刷新，本期仅建立日期存档基线、无新行；下期抓取前先查 revision。CC0-1.0 复核确认。
