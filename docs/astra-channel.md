@@ -37,3 +37,9 @@
 - T3 · 已交付，待验收 · [`docs/isi-spec-final.md`](isi-spec-final.md) · `03ef186e`
 
 - T4 · 已交付，待验收 · [`docs/factor-discovery-and-explanation-research.md`](factor-discovery-and-explanation-research.md) · `b73c2578`
+
+- 续作 §4 · 已交付，待验收 · [`docs/data-interface-contracts.md`](data-interface-contracts.md) · `8fc8bb85`
+
+- 续作 §5 · 已交付，待验收 · [`docs/opus-task-queue.md`](opus-task-queue.md) · `0624016e`
+
+- P0-1 · 已交付，待验收 · [`docs/research-astra-01-preseason-closures.md`](research-astra-01-preseason-closures.md) · `5353a88c`
