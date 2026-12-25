@@ -32,4 +32,6 @@
 
 - T1 · 已交付，待验收 · [`docs/dsl-spec-final.md`](dsl-spec-final.md) · `58f7a8c0`
 
-- T2 · 已交付，待验收 · [`docs/evaluator-spec-final.md`](evaluator-spec-final.md) · `3c3b8adb`
+- T2 · 已交付，待验收 · [`docs/evaluator-spec-final.md`](evaluator-spec-final.md) · `3c3b8adb` → `bd61bb89`（补充双报与统计边界）
+
+- T3 · 已交付，待验收 · [`docs/isi-spec-final.md`](isi-spec-final.md) · `03ef186e`
