@@ -575,3 +575,15 @@ borrow 日频开源替代、预期 PIT 历史、指数成分开源重建、期�
 
 修订记录：
 - 2026-12-25 第三轮狩猎：新增 §15（三类约 17 源），样本约 0.66MB 入 warehouse/raw/hunt3/。重要证伪：分红 ex-date 免费全集不存在（ZipLime README 互证）；Russell 1000/3000 免费可信集不存在；shardul Russell 集为作者自曝造假列入黑名单；tsfile 两集（corp-actions/8k）均为 ZipLime 换格式衍生不重复登记。
+
+## 16. hunt3 复核轮（2026-12-25 02:33 CST，详见 survey-hunt3-verify-20261225.md）
+状态更新（不改 §15 原行，分级/入库状态以本节为准）：
+| 名称 | 复核结果 | 分级 | 入库状态（更新） |
+|---|---|---|---|
+| kovagent/indexkit | nightly 在更（HEAD 2026-12-24T18:20Z）；manifest 578 文件（SP500 372/NDX 57/DJI 56/RUT 31/SP400 31/SP600 31）；**新发现：N-PORT 段 ticker 全 null、仅 CUSIP/LEI，weight 合计 0.94–0.96（ETF 代理非全成分）** | A- | 样本已验（sp600 592 行/rut 1,855 行，as_of 2024-03-31）；**全量下载已批准待执行：按 manifest 逐文件+sha256，不整仓 clone；前置条件 = CUSIP→ticker 映射层** |
+| jmccarrell/n100tickers | MIT 已验（repo+本地副本）；NDX 2003-01→2026-12-21+ 事件流、当时 ticker（PCLN 非 BKNG）；v2027.0.1 于 2026-12-24 发布（63 releases） | A- | 样本已验（2024 年 101 只+7 变更日）；**全量下载已批准待执行：体量小，pin v2027.0.1，后续跟 release** |
+| CyberMax Eventwren 8-K | CC0-1.0 已验；样本窗口 2026-11-20→12-18 与「滚动 20 营业日」声明精确吻合（events 9,462 行/filings 4,277 行，accepted_at ET 秒级） | B+ | **前向积累定版：周频抓取存档，无回填价值；与 ZipLime sec-8k-events 交叉对账** |
+| iangow/sec_submissions | 代码 MIT 已核（© Ian D. Gow）；**数据发行 licence 未单独声明；仓库仅 7 commits、0 GitHub releases（与 README 的 release 分发说法不符）** | A- → B+（暂降） | **暂缓全量：先钉版小样与 ZipLime acceptanceDateTime 逐行对账后再定级；小样仅内部使用不外发** |
+
+修订记录：
+- 2026-12-25 02:33 CST 复查轮：ZipLime 四集 pin 与 HF head 4/4 一致无新 revision（survey-ziplime-revisions-20261225b.md）；FINRA settlement 2026-12-15 期经正确路径（otcmarket/biweekly）复探仍 403 未上线，对照组 20261130 为 200 OK，下轮继续复探。
