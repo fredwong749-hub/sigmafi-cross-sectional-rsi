@@ -35,3 +35,5 @@
 - T2 · 已交付，待验收 · [`docs/evaluator-spec-final.md`](evaluator-spec-final.md) · `3c3b8adb` → `bd61bb89`（补充双报与统计边界）
 
 - T3 · 已交付，待验收 · [`docs/isi-spec-final.md`](isi-spec-final.md) · `03ef186e`
+
+- T4 · 已交付，待验收 · [`docs/factor-discovery-and-explanation-research.md`](factor-discovery-and-explanation-research.md) · `b73c2578`
