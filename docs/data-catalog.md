@@ -603,3 +603,8 @@ borrow 日频开源替代、预期 PIT 历史、指数成分开源重建、期�
 - ZipLime 四集复查（HF API 全 200）：fundamentals/insider/security-master 三集 head=pin；13F head 仍为 990c70ab（lastModified 2026-12-25T09:23Z）未再移动，未升级（待 Dropbox 打包收尾 + FongFong/Astra 确认）。
 - FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200/206 未变），未下载，下轮继续复探。
 - Eventwren 首期周频前向存档完成：warehouse/raw/eventwren/snapshot-20261225/（HF revision ec401309，events 9,462 行/filings 4,277 行/changes 4,277 行/notable 298 行，manifest 带 sha256）；窗口 filed 2026-11-20→12-18 与 hunt3 样本 byte-identical——上游自 2026-12-20 未刷新，本期仅建立日期存档基线、无新行；下期抓取前先查 revision。CC0-1.0 复核确认。
+
+## 20. 2026-12-25 14:33 CST 轮次更新（详见 survey-ziplime-revisions-20261225f.md / survey-finra-20261225f.md / survey-eventwren-check-20261225f.md）
+- ZipLime 四集复查（HF API 全 200、无 429）：fundamentals/insider/security-master 三集 head=pin；13F head 仍为 990c70ab（lastModified 2026-12-25T09:23Z）未再移动，未升级（待 Dropbox 打包收尾 + FongFong/Astra 确认）。
+- FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200/206 未变），未下载，下轮继续复探。
+- Eventwren revision 复查：head 仍 ec401309（lastModified 2026-12-20T04:42Z）与首期存档 snapshot-20261225 完全一致，上游未刷新，未重复下载；下期周频抓取前先查 revision。
