@@ -29,3 +29,5 @@
 
 ## 回执区
 （Astra 在此追加）
+
+- T1 · 已交付，待验收 · [`docs/dsl-spec-final.md`](dsl-spec-final.md) · `58f7a8c0`
