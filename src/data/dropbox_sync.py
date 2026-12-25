@@ -128,7 +128,8 @@ def main():
     total_bytes = 0
 
     # category READMEs
-    with tempfile.TemporaryDirectory() as td:
+    tmp_base = WH / ".sync-tmp"; tmp_base.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=tmp_base) as td:
         jobs = []
         for cat, desc in CATEGORIES.items():
             p = Path(td) / f"{cat}-README.md"
@@ -184,7 +185,36 @@ def main():
                         "bytes": size, "fingerprint": fp, "packed_at": now,
                         "file_list": [str(p.relative_to(rev_dir)) for p in files]}, indent=1))
                     ensure_folder(str(Path(dbx_path).parent))
-                    ok = upload(tar_path, dbx_path)
+                    # split >400MB tars into parts: single GB upload sessions get interrupted
+                    part_size = 400 << 20
+                    parts = []
+                    if tar_path.stat().st_size > part_size:
+                        with open(tar_path, "rb") as src:
+                            i = 0
+                            while chunk := src.read(part_size):
+                                pp = Path(td) / f"{ds}-{rev_dir.name}.tar.part{i:03d}"
+                                pp.write_bytes(chunk); parts.append(pp); i += 1
+                    else:
+                        parts = [tar_path]
+                    ok = True
+                    for pp in parts:
+                        part_rel = f"{cat}/ziplime/{pp.name}" if len(parts) > 1 else rel
+                        part_key = f"{BASE}/{part_rel}"
+                        p_digest = sha256(pp)
+                        if state.get(part_key, {}).get("sha256") == p_digest:
+                            continue
+                        if upload(pp, part_key):
+                            state[part_key] = {"sha256": p_digest, "size": pp.stat().st_size,
+                                               "synced_at": now}
+                            save_state(state)
+                        else:
+                            ok = False
+                    m = json.loads(manifest.read_text())
+                    m["parts"] = [pp.name for pp in parts]
+                    m["reassemble"] = ("cat " + " ".join(pp.name for pp in parts) +
+                                       f" > {ds}-{rev_dir.name}.tar && tar xf {ds}-{rev_dir.name}.tar") \
+                        if len(parts) > 1 else f"tar xf {ds}-{rev_dir.name}.tar"
+                    manifest.write_text(json.dumps(m, indent=1))
                     ok2 = upload(manifest, f"{BASE}/{cat}/ziplime/{ds}-{rev_dir.name}.manifest.json")
                     if ok and ok2:
                         state[dbx_path] = {"fingerprint": fp, "size": size, "synced_at": now}
