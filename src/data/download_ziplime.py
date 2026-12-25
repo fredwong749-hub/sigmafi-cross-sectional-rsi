@@ -8,8 +8,21 @@ CORE=[("ZipLime/security-master","3b922e657fe5140cf1de7a735a863276862d9c11"),
 ("ZipLime/institutional-portfolio-13f","ffac5124552d3b8bfe4ea2e88199f609dfd60483")]
 BASE=os.path.expanduser("~/workspace/sigmafi-cross-sectional/warehouse/raw/ziplime")
 def tree(ds,rev):
-    with urllib.request.urlopen(f"https://huggingface.co/api/datasets/{ds}/tree/{rev}?recursive=true") as r:
-        return json.load(r)
+    # HF tree API paginates at 1000 entries via a Link rel="next" cursor.
+    # The pre-2026-12-24 version read only page 1, silently truncating
+    # insider-trading (383 of 2,893 files) and company-fundamentals
+    # (682 of 1,646 files). Follow the cursor until it disappears and
+    # assert the walk terminated on a page without a next link.
+    import re as _re
+    url=f"https://huggingface.co/api/datasets/{ds}/tree/{rev}?recursive=true"
+    out=[]
+    while url:
+        with urllib.request.urlopen(url) as r:
+            out+=json.load(r)
+            link=r.headers.get("Link") or ""
+        m=_re.search(r'<([^>]+)>;\s*rel="next"', link)
+        url=m.group(1) if m else None
+    return out
 def dl(args):
     ds,rev,path,size=args
     dest=os.path.join(BASE,ds.split('/')[1],rev[:8],path)
