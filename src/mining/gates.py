@@ -159,6 +159,20 @@ def book_gate(expected, signed_weekly: Mapping, *, min_weeks: int):
     return dict(status=_condition(maximum <= .70), maximum=maximum, correlations=values)
 
 
+def archive_cell(island, turnover, correlation):
+    """Frozen training-book coordinates, independent of promotion eligibility."""
+    if island not in ("value", "momentum", "event"):
+        raise ValueError("unknown island")
+    if turnover is None or correlation is None:
+        return None
+    if not (_number(turnover) and turnover >= 0 and _number(correlation) and 0 <= correlation <= 1):
+        raise ValueError("invalid coordinates")
+    if correlation > .85:
+        return None
+    return [island, 0 if turnover < .20 else 1 if turnover <= .50 else 2,
+            0 if correlation < .30 else 1 if correlation <= .70 else 2]
+
+
 def archive(*, arm, island, turnover, correlation, lcb, penalties, epsilon, incumbent,
             hard_clear, empty_floor=None):
     """Per-candidate comparison. No implied empty-cell threshold or B-arm archive."""
@@ -173,10 +187,7 @@ def archive(*, arm, island, turnover, correlation, lcb, penalties, epsilon, incu
     if penalties is not None and (set(penalties) != set(PENALTIES) or
                                   any(not _number(v) or v < 0 for v in penalties.values())):
         raise ValueError("five nonnegative penalties required")
-    cell = None
-    if arm == "main" and turnover is not None and correlation is not None and correlation <= .85:
-        cell = [island, 0 if turnover < .20 else 1 if turnover <= .50 else 2,
-                0 if correlation < .30 else 1 if correlation <= .70 else 2]
+    cell = archive_cell(island, turnover, correlation) if arm == "main" else None
     cutoff = incumbent if incumbent is not None else empty_floor
     score = None if lcb is None or penalties is None else lcb - fsum(penalties.values())
     if score is not None and not isfinite(score):

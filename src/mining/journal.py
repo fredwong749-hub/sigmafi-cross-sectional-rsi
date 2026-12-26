@@ -108,6 +108,8 @@ class Journal(Ledger):
         super().__init__(path, "journal:" + digest(self.policy))
         with closing(self._connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
+            db.execute("CREATE INDEX IF NOT EXISTS journal_receipt ON events("
+                       "kind,json_extract(payload,'$.arm'),json_extract(payload,'$.request_id'))")
             db.execute("CREATE TABLE IF NOT EXISTS policy(id INTEGER PRIMARY KEY CHECK(id=1),"
                        " data TEXT NOT NULL)")
             for verb in ("update", "delete"):
@@ -237,6 +239,8 @@ class Journal(Ledger):
                            expected_horizon_days=5, ast_hash=plan.identity, dsl_expression=plan.canonical,
                            island_id=plan.island, parent_trial_ids=[], parent_ids=[], mutation_type="root",
                            account=account, account_balance=cap-spent-micros)
+            if v["schema_version"] == "p08a-synthetic-1":
+                payload.update(self._scheduled(db, trial, plan, hypothesis))
             self._log(db, trial, "admit", payload, units=1, billing=micros,
                       remaining=CAPS[trial.arm, "train"]-seq, bucket="train")
             for percent in (50, 80, 100):
@@ -244,6 +248,33 @@ class Journal(Ledger):
                     self._log(db, trial, "alert" if percent < 100 else "dollar_stop",
                               {"account": account, "percent": percent, "trial_id": trial_id})
         return Ticket(trial_id, True, binding)
+
+    def _scheduled(self, db, trial, plan, hypothesis):
+        """Bind root execution to its precommitted search slot and DSL mutation."""
+        scope = Trial(f"search:{trial.generation}", trial.arm, "train", trial.generation, "plan")
+        doc = self._event(db, scope, "search_plan")
+        if not doc or doc["version_id"] != self.version or digest(doc["data"]) != doc["payload_ref"]:
+            raise Rejected("missing frozen allocation")
+        slot = doc["data"]["slots"].get(trial.request)
+        if not slot or slot["identity"] != trial.identity or slot["hypothesis"] != digest(hypothesis):
+            raise Rejected("unscheduled candidate")
+        parent = slot["parent"]
+        info = dict(schedule_ref=doc["payload_ref"], mutation_type="seed")
+        if not parent:
+            return info
+        source = compile_expression(parent["expression"], trial.arm)
+        if source.identity != parent["identity"]:
+            raise Rejected("incorrect parent")
+        compile_expression(plan.original, trial.arm, parents=(source,), operation="mutation")
+        prior = []
+        if parent["request"] is not None:
+            row = db.execute("SELECT id FROM trials WHERE request=? AND arm=? AND identity=? "
+                             "AND stage='train' AND generation<?", (parent["request"], trial.arm,
+                             source.identity, trial.generation)).fetchone()
+            if not row:
+                raise Rejected("no earlier paid parent in this arm")
+            prior.append(row[0])
+        return dict(info, mutation_type="mutation", parent_ids=[source.identity], parent_trial_ids=prior)
 
     @staticmethod
     def _event(db, trial, kind):

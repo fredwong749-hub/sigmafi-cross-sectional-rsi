@@ -185,6 +185,7 @@ def _run(data, plan, sign, *, cascade=False):
         screen = reference([lock for lock, _, _ in prepared])
         if screen["status"] == "REJECT":
             return dict(state="EARLY_STOP", reason="BOOK_CORRELATION", reference=screen,
+                        training_scores=[x[0]["oriented"] for x in prepared],
                         lock_hashes=locks, weeks=[], validation_label=None)
 
     prior_mark = None
@@ -204,6 +205,7 @@ def _run(data, plan, sign, *, cascade=False):
         diag = summarize(tables, cfg)["research"][h]
         if diag["n"] == len(schedule) and False in diag["diagnostic"].values():
             return _serialize(dict(state="EARLY_STOP", reason="IC_SCREEN", reference=screen,
+                                   training_scores=[x[0]["oriented"] for x in prepared],
                                    lock_hashes=locks, weeks=[], screen=diag, validation_label=None))
 
     nav, book = CAPITAL, None

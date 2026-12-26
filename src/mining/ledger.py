@@ -175,7 +175,10 @@ class Ledger:
         with closing(self._connect()) as db, db:
             db.execute("BEGIN")
             rows = db.execute("SELECT arm,identity,stage FROM trials ORDER BY id").fetchall()
-            events = db.execute("SELECT kind,payload FROM events ORDER BY id").fetchall()
+            # Full result payloads can contain entire synthetic panels. Only a
+            # stop receipt contributes debt to this audit.
+            events = db.execute("SELECT kind,CASE WHEN kind='stop' THEN payload END "
+                                "FROM events ORDER BY id").fetchall()
         first, counts = {}, {}
         for arm, ident, stage in rows:
             if stage == "train":

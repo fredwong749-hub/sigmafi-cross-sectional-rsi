@@ -4,7 +4,7 @@ from __future__ import annotations
 import csv
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, UTC
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from math import sin
 from zoneinfo import ZoneInfo
 
@@ -155,13 +155,18 @@ class Fixture:
         return Snapshot(self.release, self.members, tuple(rows), now, Mode.HISTORY,
                         fields, arm=arm)
 
+    @cached_property
+    def _first_entry(self):
+        # Only the immutable calendar offset is invariant. Keep it local to
+        # this fixture, with no cache for prices, features, tapes or outcomes.
+        cal = self.schedule
+        return next(k for k, d in enumerate(cal.sessions) if d.start > cal.decisions[0])
+
     def _price(self, i, index):
         if self.small:
             return 100 + max(0, index-8)*(.5-i*.2)
         if self.name in ("expensive", "planted", "validation"):
-            first = next(k for k,d in enumerate(self.schedule.sessions)
-                         if d.start > self.schedule.decisions[0])
-            return 100 + .022*(index-first)*(i-12) + .6*sin(.4*index + i)
+            return 100 + .022*(index-self._first_entry)*(i-12) + .6*sin(.4*index + i)
         return 100 + 2*sin(.12*index + i) + sin(.44*index + .21*i)
 
     def conditions(self, batch, arm, *, closing=False):

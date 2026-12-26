@@ -15,7 +15,7 @@ from typing import Callable
 from .journal import Journal, digest, encoded
 from .ledger import CAPS, Trial, Rejected, _key
 
-_LOCAL = {"ELIGIBLE", "EARLY_STOP", "UNTRADEABLE", "REJECT",
+_LOCAL = {"ELIGIBLE", "EARLY_STOP", "UNTRADEABLE", "REJECT", "DUPLICATE", "NOT_IMPROVED",
           "INCOMPLETE", "UNRESOLVED", "ENGINE_ERROR"}
 _BATCH = {"PASS", "REJECT", "INCOMPLETE", "UNRESOLVED"}
 
@@ -275,7 +275,7 @@ class Lifecycle:
                 raise Rejected("validation not resolved")
             if training == "PASS" and local["state"] != "ELIGIBLE":
                 raise Rejected("ineligible candidate cannot pass")
-            if local["state"] in ("ENGINE_ERROR", "INCOMPLETE", "UNRESOLVED") and training in ("PASS", "REJECT"):
+            if local["state"] in ("ENGINE_ERROR", "INCOMPLETE", "UNRESOLVED", "DUPLICATE", "NOT_IMPROVED") and training in ("PASS", "REJECT"):
                 raise Rejected("missing or invalid evidence")
             y = label["validation_label"] if sent else None
             state, promoted = training, False if training == "REJECT" else None

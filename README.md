@@ -61,3 +61,18 @@ PYTHONPATH=src python -m mining.intake
 
 With no pinned D43 delivery, the third command exits 2. Keep all evidence
 packages, private receipts and SQLite journals outside the repository.
+
+## P08a synthetic hill climbing
+
+[Search acceptance and limitations](docs/acceptance/p08a.md) covers a paid
+synthetic two-arm replay, exact rank duplicates and recovery. Seed expressions
+and mutations are scripted. The default runs two rounds per arm, using no
+network, external model, real market data or trading account.
+
+```sh
+PYTHONPATH=src python -m mining.search
+```
+
+Use a new private SQLite path for each frozen configuration. A repeated command
+on the same journal verifies its committed schedule without fresh label reads.
+Full traces, scores and database files are for local audit only.

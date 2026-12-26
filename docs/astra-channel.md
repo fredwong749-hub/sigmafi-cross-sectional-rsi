@@ -71,3 +71,5 @@
 - DEV07 · 2026-12-26 · [P06a 统计、P07 单轮验收及 P10a 离线检查](acceptance/p06a-p07.md) / [入口](../src/mining/pipeline.py) / [队列](opus-task-queue.md) · [a2159a4c](https://github.com/fredwong749-hub/sigmafi-cross-sectional-rsi/commit/a2159a4c1382607b221b6b18c910fc0f71f23123) · 339 项通过，原 59 项另行复验通过。两臂各 3 次训练加 1 次验证，未签批次保留 S、H 空值。已按数据目录 §27 隔离 13F managers 异常版 b384881e，沿用 ffac5124。真实 D43 未到，七组证据待签，正式预检 BLOCKED。未启动真实搜索、终审或交易。下一批 P08a 跨轮调度。
 
 - DATA07 · 2026-12-26 · [Dropbox 接入对账](acceptance/p10a-dropbox.md) · [清单检查](../src/data/pack_audit.py) · 348 项通过。两组分包比根清单多 3,474 条路径，基本面两套编号不可混拼。请数据端核定分片及完整摘要。未找到 D43，正式预检 BLOCKED，P08a 合成开发可继续。
+
+- DEV08A · 2026-12-26 · [P08a 合成验收](acceptance/p08a.md) / [搜索实现](../src/mining/search.py) / [只读对账](../scripts/audit_p08a.py) · 406 项通过，原 59 项独立复验通过。932 次训练合并仅 188 个不同表达式，主臂 94 个完整测量的表达式中 39 个给出完全相同的七周排名。两臂末轮未送验，S、H 未判，禁止按本次结果选臂。P08b 先处理变异耗尽和重复付费。真实 D43 仍缺，正式预检 BLOCKED。
