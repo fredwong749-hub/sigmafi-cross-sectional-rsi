@@ -1,0 +1,25 @@
+id,expression,mechanism,alternative
+V01,"rank(div(book_eq,market_cap))",低估值可能反映暂时的定价折让，比率越高排名越靠前,资产减值未确认
+V02,"rank(div(profit,market_cap))",盈利能力若未充分定价，同市值下单季利润越高得分越高,一次性收益
+V03,"rank(div(ocf,assets))",现金流支持盈利的可持续性，同资产下现金流上升使分位上移,季末压供应商账期
+V04,"rank(div(profit,assets))",资产使用效率可能延续，利润随资产同比例增长时比值不变,轻资产行业集中
+V05,"neg(rank(div(debt,assets)))",融资冲击下低债务企业更稳健，杠杆升高则负分位更低,金融企业负债口径不同
+V06,"rank(div(sub(ocf,profit),assets))",盈利现金含量反映应计风险，经营现金流超出净利润越多，比值越高,一次性折旧或减值
+V07,"neutral(rank(div(profit,sales)),industry)",行业竞争结构不同，先排利润率再减行业均值，强于同行为正,税项变化
+V08,"rank(div(sales,assets))",同样资产支撑更大销售可能来自经营效率，比值上升提高原始排序量,低毛利经销业务
+M01,"neg(rank(cumret(ret,5)))",短时流动性压力消退可能带来回补，最近跌幅越大得分越高,持续坏消息
+M02,"rank(cumret(ret,63))",信息扩散可能持续，过去 63 日累计涨幅越高得分越高,行业共同冲击
+M03,"rank(lag(cumret(ret,126),21))",隔离近期反转，对最近 21 个收益桶单独改值不改变该式原始读数,信息已被吸收
+M04,"neutral(rank(cumret(ret,252)),industry)",长期趋势可能含行业共同分量，分位高于行业均值才为正,上市年限筛选
+M05,neg(rank(si_ratio)),知情卖空者可能提前识别风险，占比升高时负分位降低,股本错配或挤空
+M06,"sub(rank(mean(dvol,5)),rank(mean(dvol,63)))",交易注意力突然增加，短窗排名超出长窗时为正,被动调仓放量
+M07,"sub(zscore(cumret(ret,63)),zscore(std(ret,21)))",对高风险趋势打折，趋势标准分不变时波动标准分上升使结果下降,两变量共同由低波风格驱动
+M08,"mul(zscore(cumret(ret,21)),rank(mean(dvol,21)))",放量可能强化已有方向，同样放量会使负趋势更负、正趋势更正,高成交来自消息反转
+E01,"rank(sum(ins_buy,21))",自有资金买入可能体现内部信心，累计买入额上升提高排序量,大盘规模效应
+E02,"neg(rank(sum(ins_sell,21)))",大额减持可能传达负面信息，卖出额越小得分越高,计划性减持
+E03,"rank(sub(sum(ins_buy,21),sum(ins_sell,21)))",双向行为相抵，同一窗口等额增减使净额不变,一笔大额交易主导
+E04,"rank(sum(n_buy,5))",同向独立申报增加可能比单次噪声更可靠，同一申报拆行不增件数,一人多笔拆单
+E05,"neg(rank(sum(n_sell,63)))",多次卖出可能反映持续供给压力，计数增多时负分位下降,低覆盖伪装成无卖出
+E06,"neg(rank(sum(n8k,21)))",密集临时披露可能伴随不确定性，同一申报增加正文项目不增计数,正面事件也会申报
+E07,"rank(sum(n13f,63))",机构正持仓首次披露可能带来注意力，同季同管理人重述不重复计数,季度披露日历集中
+E08,"neutral(sub(rank(sum(n_buy,21)),rank(sum(n_sell,21))),industry)",同行间比较内部人行为，买卖分位差超过组内均值时为正,申报惯例因公司而异

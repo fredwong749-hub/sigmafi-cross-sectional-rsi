@@ -1,0 +1,25 @@
+family,id,authors,year,journal,table,start,end,sign,construction,expression,difference,status
+value,BM,Stattman,1980,Other,3,1962,1976,1,"FYE tangible equity / equity market value, log","rank(div(book_eq,market_cap))",current book and value; no FYE match,proxy_only
+value,EP,Basu,1977,JF,1 average annual rate,1957,1971,1,"positive annual earnings / lagged market value, NYSE","rank(div(profit,market_cap))","quarterly profit, current cap, no NYSE filter",proxy_only
+value,SP,"Barbee, Mukherji and Raines",1996,FAJ,2 model 1,1979,1991,1,annual sales / stock market capitalization,"rank(div(sales,market_cap))",only one quarter of sales,proxy_only
+momentum,Mom12m,Jegadeesh and Titman,1993,JF,1A K=3 row 12,1964,1989,1,months -12 through -1,"rank(lag(cumret(ret,252),21))",day windows differ from calendar months,proxy_only
+momentum,Mom6m,Jegadeesh and Titman,1993,JF,1A K=3 row 6,1964,1989,1,months -6 through -1,"rank(lag(cumret(ret,126),21))",day windows differ from calendar months,proxy_only
+momentum,IntMom,Novy-Marx,2012,JFE,2 column 1,1927,2010,1,months -12 through -6,"rank(lag(cumret(ret,126),126))",fixed day approximation plus source lag,proxy_only
+quality,Accruals,Sloan,1996,AR,6 year t+1,1962,1991,-1,annual balance-sheet accruals / assets,"rank(div(sub(profit,ocf),assets))","cash-flow proxy, different period and denominator",proxy_only
+quality,GP,Novy-Marx,2013,JFE,2a,1963,2010,1,"gross annual profits / assets, excluding financials",-,COGS and exclusion absent,unavailable
+quality,roaq,"Balakrishnan, Bartov and Faurel",2010,JAE,Fig 1 Overall SAR,1976,2005,1,quarterly profit / previous assets,"rank(div(profit,assets))",current quarter assets in denominator,proxy_only
+investment,AssetGrowth,"Cooper, Gulen and Schill",2008,JF,2B.1 year 1,1968,2003,-1,annual growth of total assets,-,no annual accounting lag,unavailable
+investment,InvestPPEInv,"Lyandres, Sun and Zhang",2008,RFS,text p 2837,1970,2005,-1,annual PPE and inventory increase / prior assets,-,no PPE or inventory series,unavailable
+investment,InvGrowth,Belo and Lin,2012,RFS,2A EW,1965,2009,-1,real inventory growth with industry filters,-,missing deflator and inventory,unavailable
+low_vol,RealizedVol,Ang et al.,2006,JF,6A,1963,2000,-1,monthly CAPM residual dispersion per SignalDoc,"rank(std(ret,21))","total dispersion only, verify original residual convention",proxy_only
+low_vol,IdioVol3F,Ang et al.,2006,JF,7B,1963,2000,-1,monthly FF3 residual dispersion,-,factor returns and residual operation closed,unavailable
+low_vol,IdioVolAHT,"Ali, Hwang, and Trombley",2003,JFE,4 Ivolatility^-1,1976,1997,-1,"annual CAPM residual dispersion, at least 100 observations",-,model and minimum count absent,unavailable
+revision,AnalystRevision,"Hawkins, Chamberlin, Daniel",1984,FAJ,10 mean,1975,1980,1,one-month ratio of FY1 consensus forecasts,-,no historical forecast vintage,unavailable
+revision,ChangeInRecommendation,Jegadeesh et al.,2004,JF,3C,1985,1998,1,monthly change of reverse-coded recommendation average,-,no PIT recommendations,unavailable
+revision,REV6,"Chan, Jegadeesh and Lakonishok",1996,JF,7 R6,1977,1992,1,cumulative monthly changes in next-quarter forecasts scaled by lag price,-,no historical forecast vintage,unavailable
+liquidity,DolVol,"Brennan, Chordia, Subra",1998,JFE,6A,1966,1995,-1,log of dollar volume two months earlier,"rank(lag(mean(dvol,21),63))",trading days and averaging differ,proxy_only
+liquidity,Illiquidity,Amihud,2002,JFM,2,1964,1997,1,annual mean absolute daily return / dollar volume,-,no absolute-value operator,unavailable
+liquidity,zerotrade6M,Liu,2006,JFE,"2 LM6, Hp1m",1960,2003,1,six-month zero trading days adjusted for share turnover and sessions,-,zero counts and turnover missing,unavailable
+short,ShortInterest,Dechow et al.,2001,JFE,1A overall ave,1976,1993,-1,midmonth short shares / shares outstanding,rank(si_ratio),"FINRA conditional clock, different vendor and delay",proxy_only
+short,IO_ShortInterest,Asquith Pathak and Ritter,2005,JFE,5 EW 99th,1980,2002,1,institutional ownership among NYSE top percentile short names,-,no ownership fraction or filter,unavailable
+short,Recomm_ShortInterest,"Drake, Rees and Swanson",2011,AR,7b,1994,2006,1,joint tails of short ratio and analyst consensus,-,closed recommendation field and tail guard,unavailable

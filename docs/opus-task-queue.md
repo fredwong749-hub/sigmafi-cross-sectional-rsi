@@ -1,8 +1,8 @@
 # Factor mining 开发任务队列与首季验收顺序
 
-**v1.1 · 2026-12-26 · Astra 接手开发和测试，Opus 不承担本期开发。文件名保留以兼容原链接。**
+**v1.2 · 2026-12-26 · Astra 接手开发和测试，Opus 不承担本期开发。文件名保留以兼容原链接。**
 
-**当前结论为 BLOCKED。** A01–A09 的 59 个编号有可运行的合成测试，正式首季仍缺下表七组同版证据。Astra 负责提交实现，数据来源、统计裁决和放行由相应负责人独立签收。不得给自己签发放行权限。当前允许合成开发、授权范围内的来源盘点及隔离校准准备。禁止据此读取终审、启动正式因子搜索或交易。
+**当前结论为 BLOCKED。** [P00–P05 单候选合成验收](acceptance/p00-p05.md)已完成。A01–A09 的 59 个编号已复验，正式首季仍缺下表七组同版证据。Astra 负责提交实现，数据来源、统计裁决和放行由相应负责人独立签收。不得给自己签发放行权限。当前允许合成开发、授权范围内的来源盘点及隔离校准准备。禁止据此读取终审、启动正式因子搜索或交易。
 
 ## 0. 本期执行队列
 
@@ -54,13 +54,13 @@ PYTHONPATH=src python -m mining.preflight
 
 - 第三条只验 59 项，成功返回 0 和 `SYNTHETIC_ONLY`。第四条默认缺证返回 2 和 `BLOCKED`。测试详情写到标准错误，标准输出为 JSON，含构建摘要、按包实跑编号或失败原因。常规回归也必须另跑，不能用第三条代替第二条。
 - 具备独立复核材料后，给第四条追加 `--evidence /path/to/bundle.json --pin <独立渠道提供的SHA256>`。真实凭据留在受控目录，禁止提交到仓库。成功为 `EVIDENCE_CHECKED`。三个状态的 `authorizes_mining` 均为 false。摘要只校验内容一致性，不能认证签字人、证明底稿真实或代替授权系统。
-- [预检契约](../src/mining/preflight.py) 中的 RECEIPTS 列出逐组必交的键。[测试夹具](../tests/test_preflight.py) 示范结构。顶层是 release、build 和七个门编号。build 绑定源码、测试、安装规格、队列与评估配置。各门必须有相同 release、非空 reviewer、status 为 PASS 和 proofs。每项 proof 指向包目录内的非空 file 并提供 sha256。评审人另核授权、原始底稿、环境锁定与数据版本。拒绝跨版本拼包。
+- [预检契约](../src/mining/preflight.py) 中的 RECEIPTS 列出逐组必交的键。[测试夹具](../tests/test_preflight.py) 示范结构。顶层是 release、build 和七个门编号。build 绑定源码、测试、安装规格、队列、评估配置、种子和样例表。各门必须有相同 release、非空 reviewer、status 为 PASS 和 proofs。每项 proof 指向包目录内的非空 file 并提供 sha256。评审人另核授权、原始底稿、环境锁定与数据版本。拒绝跨版本拼包。
 - 另查 P10a 的 min_foundation、min_filing_status，P11a 的 worlds、claims、risk_limit、delta、min_power，P11b 的 random 和 osap 各自的 evaluated、hits，以及 full_policy、independent、worlds、false_seasons、unresolved、power_lower。功效下界必须另附计算与抽样证据。
 
 ### 0.4 实现边界和下一批开发
 
-1. **先接通 P00–P05。** [守卫与测试入口](../src/mining/) 已覆盖版本选择、价格口径、候选登记、同源检查和统计反例。下一步把正式 DSL 解析、字段权限、八类种子、成本借券和组合账接到同一候选收据，完成 §4。P03 和 P10a 的数据核验可并行。
-2. **再做 P06a–P09。** SQLite 验算领额与恢复，脚本化政策验算反馈和隔离。补完整评估器、真实存取权限、27 格调度、异源审阅及两臂端到端回放。合成账本不能充当生产防篡改账本，简化政策不能替代整套 LLM。
+1. **P00–P05 合成实现完成。** [入口](../src/mining/single.py)已接通预注册、DSL、领额、PIT、排序、成交、成本及平仓。记录见[验收报告](acceptance/p00-p05.md)。种子只验定义与可表达性。§4 第 1–5 步按合成用例复核，第 6–7 步的正式状态机和隔离联调留在后续工作。P10a 可并行。
+2. **下一批 P06a、P07，再做 P08–09。** SQLite 验算领额与恢复，脚本化政策验算反馈和隔离。补完整评估器、真实存取权限、27 格调度、异源审阅及两臂端到端回放。合成账本不能充当生产防篡改账本，简化政策不能替代整套 LLM。
 3. **最后按 §5 签收。** 校准前锁预算与独立验收样本。校准后才做 P06b、P12。未过门不得用实盘或终审结果修正研究选择。
 
 **已有数据入口的兼容事项。** ETL 无历史可见证据标为 `receipt_only`，历史版本需有真实可见时间，多版本需可排序的修订号，前向还需处理完成时间。同步端与导出端都要安装同版 XNYS 日历依赖。次日 13 UTC 只限传输读取。缓存关联 `SIGMAFI_DATA_RELEASE` 和 `SIGMAFI_ACCESS_VERSION`，旧产物须重验。分钟收盘价按量加权字段改名为 `close_volume_proxy`，真实成交 VWAP 单列，禁止自动回填。上述变化未经真实平台联调。

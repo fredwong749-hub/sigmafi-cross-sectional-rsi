@@ -20,7 +20,7 @@ signals as primary alpha source.
 - `docs/` — architecture, research notes, data source selection
 - `src/mining/` — PIT, redundancy, trial accounting, calibration and preflight checks
 - `src/ledger/` — trial ledger schema and counting rules
-- `docs/dsl-spec-final.md` — factor DSL implementation requirements
+- `src/mining/dsl.py` — constrained T1 compiler and point-in-time interpreter
 - `src/data/` — PIT panel builders, entity resolution, text scoring
 - `configs/` — universe, evaluator thresholds, experiment configs
 - `tests/` — time-travel, label-shuffle, leakage tests
@@ -33,10 +33,15 @@ See the [development queue and release gates](docs/opus-task-queue.md) and
 ```sh
 python -m pip install -e '.[test]'
 python -m pytest -q
+PYTHONPATH=src python -m mining.inventory
+PYTHONPATH=src python -m mining.single --fixture panel --example V06
 PYTHONPATH=src python -m mining.preflight --synthetic-only
 PYTHONPATH=src python -m mining.preflight
 ```
 
 The last command exits 2 without reviewed evidence. Passing synthetic tests
-does not authorize search, holdout access or trading. The full DSL, production
-evaluator and independent full-policy validation remain open.
+does not authorize search, holdout access or trading. The [P00–P05 acceptance report](docs/acceptance/p00-p05.md) covers all 24
+examples, the synthetic execution ledger and the unresolved production checks.
+A diagnostic run can complete with negative net P&L. Review cost and fill flags
+separately. Real data, production isolation and independent full-policy
+validation remain open.

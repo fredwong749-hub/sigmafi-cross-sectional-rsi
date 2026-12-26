@@ -93,6 +93,8 @@ class Ledger:
         exceptional path records actual exposures and locks BOTH arms. It is
         never permission to continue. No silent refund after a failed run.
         """
+        if self.version.startswith("journal:"):
+            raise Rejected("use journal admission with a fixed budget")
         if type(prescreen_leaked) is not int or prescreen_leaked < 0:
             raise Rejected("bad leak count")
         try:
@@ -181,4 +183,4 @@ class Ledger:
             counts[arm, stage] = counts.get((arm, stage), 0) + 1
         extra = sum(json.loads(s)["extra"] for k, s in events if k == "stop")
         return {"counts": counts, "charged": len(rows)+extra, "first": first,
-                "events": [k for k, _ in events], "stopped": bool(extra)}
+                "events": [k for k, _ in events], "stopped": bool(extra) or any(k == "dollar_stop" for k, _ in events)}

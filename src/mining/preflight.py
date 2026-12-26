@@ -82,7 +82,8 @@ def run_cases(root: Path, rows: list[dict]) -> dict:
 
 
 def fingerprint(root: Path) -> str:
-    files = [root / "pyproject.toml", root / QUEUE, root / "configs/evaluator.yaml"]
+    files = [root / "pyproject.toml", root / QUEUE, root / "configs/evaluator.yaml",
+             root / "configs/seed_registry.csv", root / "configs/dsl_examples.csv"]
     for folder in ("src", "tests"):
         files.extend((root / folder).rglob("*.py"))
     h = hashlib.sha256()
