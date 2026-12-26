@@ -30,7 +30,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from data.bt_daily_sync.config import as_of_for, session_bounds
-from data.bt_daily_sync.manifest import FILE_STATES, sha256_file, verify_manifest
+from data.bt_daily_sync.manifest import (FILE_STATES, sha256_file, transport_clock_errors,
+                                         verify_manifest)
 from .inventory import config
 from .market import Clock, Mode, utc
 from .snapshots import FileStamp, coverage, reconcile_files
@@ -92,12 +93,14 @@ def _manifest(path, report, source, *, received, release=None):
     _require(doc.get("scope") == "transport_only" and _id(doc["data_release"]),
              "MISSING_RELEASE_OR_SCOPE")
     day = doc["trade_date"]
-    _require(as_of_for(day) == doc["as_of"] and session_bounds(date.fromisoformat(day)),
-             "TRANSPORT_CUTOFF")
+    session = session_bounds(date.fromisoformat(day))
+    _require(as_of_for(day) == doc["as_of"] and session, "TRANSPORT_CUTOFF")
     if release is not None:
         _require(doc["data_release"] == release, "RELEASE_MISMATCH")
     entries = doc["entries"]
     _require(isinstance(entries, list) and entries, "EMPTY_TRANSFER")
+    _require(not transport_clock_errors(doc, session_close=session[1].isoformat()),
+             "TRANSPORT_CLOCK")
     records, datasets = [], {}
     total_rows = 0
     for index, entry in enumerate(entries):

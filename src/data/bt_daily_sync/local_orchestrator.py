@@ -44,9 +44,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import (ALL_DATASETS, BY_DATASET, LOCAL_LOG, LOCAL_STAGING,
                     LOCAL_STATE, REMOTE_JOBS_DIR, DatasetSpec,
                     dropbox_path_for, export_order, manifest_dropbox_path,
-                    as_of_for, is_trading_day, previous_trading_day)
+                    as_of_for, is_trading_day, previous_trading_day, session_bounds)
 from manifest import (FILE_STATES, already_uploaded, load_state, now_iso, record_upload,
-                      save_state, sha256_file, space_status, verify_manifest)
+                      save_state, sha256_file, space_status, transport_clock_errors, verify_manifest)
 
 PKG_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = PKG_DIR.parents[3]           # .../sigmafi-cross-sectional
@@ -192,7 +192,9 @@ def pull(trade_date: str, staging: Path, *, request_id: str | None = None) -> di
         log("ERROR", "pull manifest failed")
         return None
     manifest = json.loads((staging / "manifest.json").read_text())
-    if (manifest.get("trade_date") != trade_date
+    session = session_bounds(date.fromisoformat(trade_date))
+    if (not session or transport_clock_errors(manifest, session_close=session[1].isoformat())
+            or manifest.get("trade_date") != trade_date
             or manifest.get("as_of") != as_of_for(trade_date)
             or (request_id is not None and manifest.get("request_id") != request_id)):
         log("ERROR", "stale export request")

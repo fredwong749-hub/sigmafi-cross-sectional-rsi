@@ -29,10 +29,12 @@ def test_roster_date_and_closed_day(monkeypatch, tmp_path):
     monkeypatch.setenv("SIGMAFI_DATA_RELEASE", "v1")
     monkeypatch.setitem(sys.modules, "sigmafi_sdk.reference", sdk.reference)
     universe = config.BY_DATASET["reference.universe:stocks"]
+    monkeypatch.setattr(bt_export, "ALL_DATASETS", [universe])
     assert bt_export.run_one_day(DAY, [universe], tmp_path, False) == 0
     assert all(c.kwargs["as_of"] == "2026-12-24T18:00:00+00:00" for c in ref.call_args_list)
     manifest = json.loads((tmp_path / DAY / "manifest.json").read_text())
     assert manifest["scope"] == "transport_only"
+    assert manifest["membership_at"] == manifest["entries"][0]["read_as_of"]
     assert manifest["symbol_count"] == 2 and manifest["as_of"] == AS_OF
     with pytest.raises(ValueError):
         bt_export.run_one_day("2026-12-25", [universe], tmp_path, False)
@@ -126,3 +128,117 @@ def test_no_success_without_payload_and_manifest(monkeypatch, tmp_path, outcomes
     state = mf.load_state(tmp_path / orch.LOCAL_STATE)
     assert state["runs"][-1]["status"] == "partial"
     assert config.manifest_dropbox_path(DAY) not in state["uploaded"]
+
+
+@pytest.mark.parametrize("overrides", [None, {"equity.bars": AS_OF}])
+def test_diagnostic_export_cannot_acknowledge_daily_request(tmp_path, overrides):
+    with pytest.raises(ValueError, match="daily request"):
+        bt_export.run_one_day(DAY, [PANEL], tmp_path, False, request_id="daily1",
+                              as_of_overrides=overrides)
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("change", [
+    {"note": "legacy [as_of override: 2026-12-26T13:00:00+00:00]"},
+    {"read_as_of": "2026-12-26T13:00:00+00:00"},
+])
+def test_mislabeled_override_fails_even_when_bytes_match(tmp_path, change):
+    m, _ = _cached(tmp_path, "attempt1")
+    m["entries"][0].update(change)
+    assert "unexpected transport clock" in mf.verify_manifest(m, tmp_path)[0]
+
+
+def test_compatible_partial_merge_preserves_pins_and_never_completes_day(tmp_path, monkeypatch):
+    feature = config.BY_DATASET["equity_core.vol_1d"]
+    monkeypatch.setenv("SIGMAFI_DATA_RELEASE", "v1")
+    monkeypatch.setenv("SIGMAFI_ACCESS_VERSION", "team1")
+    monkeypatch.setattr(bt_export, "load_universe", lambda *_: ["A"])
+    monkeypatch.setattr(bt_export, "resolve_reader",
+                        lambda spec: Mock(return_value=pd.DataFrame({"x": [1.0]})))
+    for product in [PANEL, feature]:
+        assert bt_export.run_one_day(DAY, [product], tmp_path, False) == 0
+    path = tmp_path / "_partial" / DAY / "manifest.json"
+    saved = path.read_bytes()
+    m = json.loads(saved)
+    assert m["scope"] == "partial" and len(m["entries"]) == 2
+    assert mf.verify_manifest(m, path.parent) == []
+    monkeypatch.setenv("SIGMAFI_ACCESS_VERSION", "team2")
+    with pytest.raises(ValueError, match="retained"):
+        bt_export.run_one_day(DAY, [feature], tmp_path, False)
+    monkeypatch.setenv("SIGMAFI_DATA_RELEASE", "v2")
+    with pytest.raises(ValueError, match="incompatible"):
+        bt_export.run_one_day(DAY, [feature], tmp_path, False)
+    assert path.read_bytes() == saved
+    assert not (tmp_path / DAY).exists()
+
+
+def test_daily_cli_stamps_request_and_denies_membership_drift(tmp_path, monkeypatch):
+    universe = config.BY_DATASET["reference.universe:stocks"]
+    monkeypatch.setattr(bt_export, "ALL_DATASETS", [universe])
+    monkeypatch.setenv("SIGMAFI_DATA_RELEASE", "v1")
+    monkeypatch.setattr(bt_export, "load_universe", lambda *_: ["A"])
+    monkeypatch.setattr(bt_export, "resolve_reader",
+                        lambda spec: Mock(return_value=pd.DataFrame({"symbol": ["B"]})))
+    assert bt_export.main(["--date", DAY, "--out-root", str(tmp_path), "--request-id", "r1"]) == 1
+    m = json.loads((tmp_path / DAY / "manifest.json").read_text())
+    assert m["request_id"] == "r1" and m["entries"][0]["status"] == "error"
+    assert not list((tmp_path / DAY).glob("*.parquet"))
+
+
+@pytest.mark.parametrize("args", [
+    ["--date", "2026-12-25"],
+    ["--date", "20261224"],
+    ["--backfill-start", DAY],
+    ["--backfill-start", DAY, "--backfill-end", "2026-12-23"],
+    ["--backfill-start", "2026-12-25", "--backfill-end", "2026-12-27"],
+    ["--backfill-start", DAY, "--backfill-end", DAY, "--asof-override", ""],
+    ["--backfill-start", DAY, "--backfill-end", DAY, "--asof-override", AS_OF,
+     "--asof-override-readers", ""],
+    ["--backfill-start", DAY, "--backfill-end", DAY, "--asof-override", AS_OF,
+     "--asof-override-readers", "reference.universe"],
+])
+def test_dry_run_cannot_preview_invalid_requests(monkeypatch, args):
+    monkeypatch.setattr(bt_export, "load_universe", Mock(side_effect=AssertionError))
+    with pytest.raises(SystemExit) as exc:
+        bt_export.main(["--dry-run", *args])
+    assert exc.value.code == 2
+
+
+def test_backfill_preview_reports_actual_first_session_and_override(capsys):
+    override = "2027-01-06T00:00:00+00:00"
+    assert bt_export.main(["--dry-run", "--backfill-start", "2026-12-25",
+                           "--backfill-end", "2026-12-29", "--asof-override", override]) == 0
+    preview = json.loads(capsys.readouterr().out)
+    assert preview["scope"] == "rebuild" and preview["session_count"] == 2
+    assert preview["out_dir"].endswith("/_rebuild/2026-12-28")
+    entries = {e["dataset"]: e for e in preview["datasets"]}
+    assert entries["equity_core.vol_1d"]["read_as_of"] == override
+    assert entries["reference.universe:stocks"]["read_as_of"] == preview["membership_at"]
+    assert entries[PANEL.dataset]["read_as_of"] == preview["as_of"]
+
+
+def test_positional_override_keeps_legacy_backfill_in_rebuild(tmp_path, monkeypatch):
+    later = "2026-12-28T13:00:00+00:00"
+    monkeypatch.setenv("SIGMAFI_DATA_RELEASE", "v1")
+    monkeypatch.setattr(bt_export, "ALL_DATASETS", [PANEL])
+    monkeypatch.setattr(bt_export, "load_universe", lambda *_: ["A"])
+    reader = Mock(return_value=pd.DataFrame({"price": [20]}))
+    monkeypatch.setattr(bt_export, "resolve_reader", lambda spec: reader)
+    assert bt_export.run_one_day(DAY, [PANEL], tmp_path, False, {"equity.bars": later}) == 0
+    assert reader.call_args.args[-1] == later
+    doc = json.loads((tmp_path / "_rebuild" / DAY / "manifest.json").read_text())
+    assert doc["scope"] == "rebuild" and doc["request_id"] == ""
+    assert doc["entries"][0]["read_as_of"] == later
+    assert not (tmp_path / DAY).exists()
+
+
+def test_early_close_roster_clock_checked_before_fetch(tmp_path, monkeypatch):
+    m, data = _cached(tmp_path, "daily1")
+    m.update(membership_at=AS_OF)
+    m["entries"][0].update(dataset="reference.universe:stocks", read_as_of=AS_OF)
+    (tmp_path / "manifest.json").write_text(json.dumps(m))
+    data.unlink()
+    cmd = Mock(return_value=SimpleNamespace(returncode=0))
+    monkeypatch.setattr(orch, "run_cmd", cmd)
+    assert orch.pull(DAY, tmp_path, request_id="daily1") is None
+    assert cmd.call_count == 1

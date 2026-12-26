@@ -70,12 +70,46 @@ def build_manifest(trade_date: str, as_of: str, entries: list[dict],
     }
 
 
+def transport_clock_errors(manifest: dict, *, session_close: str | None = None) -> list[str]:
+    """Check clock metadata even on hops where the files are not mounted.
+
+    Callers with a pinned calendar supply the expected roster clock. Legacy
+    non-roster exports may omit read_as_of, but never override the daily pin.
+    """
+    if manifest.get("scope") != "transport_only":
+        return ["not a daily transport"]
+    if manifest.get("as_of_overrides", {}) != {}:
+        return ["override in normal transport"]
+    cutoff = manifest.get("as_of")
+    membership = manifest.get("membership_at")
+    if not cutoff or ("membership_at" in manifest and
+                      (not membership or (session_close is not None and membership != session_close))):
+        return ["invalid daily or membership clock"]
+    entries = manifest.get("entries")
+    if not isinstance(entries, list) or not entries:
+        return ["missing entries"]
+    for e in entries:
+        if not isinstance(e, dict):
+            return ["invalid entry"]
+        roster = e.get("dataset") == "reference.universe:stocks"
+        expected = membership if roster else cutoff
+        # The legacy exporter recorded late-vintage reads only in the note.
+        if (not expected or "as_of override:" in str(e.get("note", "")).lower()
+                or e.get("read_as_of", expected) != expected):
+            return ["unexpected transport clock"]
+    return []
+
+
 def verify_manifest(manifest: dict, base_dir: Path) -> list[str]:
     """Verify every referenced file. This is never a PIT authorization."""
     problems = []
     entries = manifest.get("entries")
     if not isinstance(entries, list) or not entries:
         return ["missing entries"]
+    if manifest.get("scope") == "transport_only":
+        errors = transport_clock_errors(manifest)
+        if errors:
+            return errors
     paths, products = set(), set()
     files = nbytes = rows = 0
     for e in entries:

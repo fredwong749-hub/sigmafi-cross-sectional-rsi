@@ -214,3 +214,38 @@ def test_catalog_27_quarantine_even_with_matching_manifests(tmp_path, dataset, a
     result = inspect(tmp_path, p, {dataset: bad})
     assert (result["status"] == "EVIDENCE_CHECKED") is allowed
     assert result["blockers"] == ([] if allowed else ["INCONSISTENT_13F_MANAGERS"])
+
+
+@pytest.mark.parametrize("hop", STAGES)
+@pytest.mark.parametrize("header,entry", [
+    ({"as_of_overrides": {"features.read": "2025-07-15T13:00:00+00:00"}}, {}),
+    ({"membership_at": as_of_for(DAY)}, {}),
+    ({}, {"note": "legacy [as_of override: 2025-07-15T13:00:00+00:00]"}),
+    ({}, {"read_as_of": "2025-07-15T13:00:00+00:00"}),
+])
+def test_repinning_a_late_vintage_does_not_make_it_daily(tmp_path, hop, header, entry):
+    p = package(tmp_path)
+    file = tmp_path / hop / "manifest.json"
+    doc = json.loads(file.read_text())
+    doc.update(header)
+    doc["entries"][0].update(entry)
+    p["transfers"][0][hop] = write_json(tmp_path, file, doc)
+    assert inspect(tmp_path, p)["blockers"] == ["TRANSPORT_CLOCK"]
+
+
+def test_roster_read_clock_is_separate_from_day_after_transport(tmp_path):
+    package(tmp_path)
+    root = tmp_path / "received"
+    file = root / "manifest.json"
+    doc = json.loads(file.read_text())
+    entry = doc["entries"][0]
+    entry.update(dataset="reference.universe:stocks", read_as_of=AT.isoformat())
+    doc.update(membership_at=AT.isoformat(), as_of_overrides={})
+    write_json(tmp_path, file, doc)
+    assert scan(transport=root)["blockers"] == ["TRANSPORT_ONLY_NO_D43"]
+    entry["read_as_of"] = doc["as_of"]
+    write_json(tmp_path, file, doc)
+    assert scan(transport=root)["blockers"] == ["TRANSPORT_CLOCK"]
+    doc["membership_at"] = doc["as_of"]
+    write_json(tmp_path, file, doc)
+    assert scan(transport=root)["blockers"] == ["TRANSPORT_CLOCK"]
