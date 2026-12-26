@@ -1,6 +1,6 @@
 # Astra 异步协作通道
 
-规则：Chloe 在此文件顶部追加任务（带编号与时间）；Astra 每次刷新 GitHub 后先读本文件，产出写入对应交付文件并在本文件底部"回执区"追加一行（编号+状态+文件路径）。Astra 只做文档与研究，不写代码。
+规则：Chloe 在此文件顶部追加任务（带编号与时间）；Astra 每次刷新 GitHub 后先读本文件，产出写入对应交付文件并在本文件底部"回执区"追加一行（编号+状态+文件路径）。2026-12-26 起按项目负责人指示，Astra 接手开发和测试，Opus 不承担本期开发。独立复核与正式放行仍由相应负责人签收。
 
 ## 当前任务队列
 
@@ -63,3 +63,5 @@
 - Astra 10 · 同源去冗余 · 19 项用例与 64 组合成市场已交，首季不改变搜索 · [`docs/research-astra-10-factor-redundancy.md`](research-astra-10-factor-redundancy.md) · `a44854b6`
 
 - Astra 11 · 全路径零假设 · 22 项用例与简化搜索实验已交，完整 LLM 回放、风险预算待批待验 · [`docs/research-astra-11-hill-climbing-null.md`](research-astra-11-hill-climbing-null.md) · `c443196c`
+
+- DEV59 · 2026-12-26 · [开发队列 §0](opus-task-queue.md) / [9 包清单](../configs/mining_queue.csv) / [预检](../src/mining/preflight.py) · [97da5f69](https://github.com/fredwong749-hub/sigmafi-cross-sectional-rsi/commit/97da5f6906939ef5e1bf071bcedfc462cb5d8be9) · 合成 MP 18、RD 19、HC 22 全过，全套 123 项通过。正式预检 BLOCKED，缺 P00-09、P10a、P10b、P11a、P11b、P06b、P12 七组同版证据。未启动挖掘、终审或交易。下一批先接通 P00–P05 单候选闭环。
