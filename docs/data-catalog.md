@@ -671,3 +671,22 @@ borrow 日频开源替代、预期 PIT 历史、指数成分开源重建、期�
 - Eventwren revision 复查：head 仍 ec401309（lastModified 2026-12-20T04:42Z）与首期存档 snapshot-20261225 完全一致，上游未刷新，未重复下载；下期周频抓取前先查 revision。
 - pytest 68/68 全绿复验。
 - bt 续拉状态（bt-dropbox-sync-20261226.md，主线 14:33 CST 中止）：链路实测 0.04–0.07 MB/s 持续 10 分钟触发停机规则，2024–2026 三年 tar（3.72GB）未拉回、全量验收未执行、Dropbox 本轮零上传；bt /scratch 约 2027-01-02 清理，待 FongFong 在「等链路恢复重试 / bt 直传 Dropbox / 换机器拉」三选一拍板。
+
+## 31. 2026-12-26 CapIQ 平台快照登记（详见 capiq-inventory-20261226.md / capiq-dropbox-20261226.md）
+- 来源：bt 平台 `reference.company_snapshot`（S&P Capital IQ company snapshot 导出，导出日 2026-08-04，frozen 无 producer），物理副本 bt `/data/market-data/reference/capiq/`；licence 性质 = 平台 internal 数据，只进 Dropbox /SigmaFi-Data/capiq/，不进公开仓库。
+- 规模：83 张 manifest 表 + co_hgic 附带表 = 84 表目录，97.6 GB，12,873,208,668 行；分组 ownership 27.4GB / transcripts 22.0GB / estimates 16.2GB / prices 11.0GB / estimate_revisions 10.2GB / key_developments 5.8GB / market_cap 2.7GB / events 1.7GB / identifiers 0.65GB / short_interest 0.04GB。**无财务报表**（报表走 ZipLime/EDGAR）。
+- PIT：estimates/revisions 带 fromdate/todate 版本区间；vintage = 2026-08-04 导出。平台 manifest（2026-11-28 拷贝，逐文件 sha256）已回本地 warehouse/raw/sigmafi-capiq/manifests/，本地探针行数 83/83 与 manifest 一致。
+- 同步状态（2026-12-26 14:40 CST）：拉取+打包双驱动后台运行中（pull_driver.py 多趟循环版 / pack_upload.py，state 在 warehouse/raw/sigmafi-capiq/{transfer,dropbox}-state.json）；已验签并上传 Dropbox 9/84 表（identifiers 小字典表）；链路降级（实测 ~0.1 MB/s）为当前瓶颈。附带派生目录 capiq_keydev/capiq_quotes_1d/capiq_market_cap_1d 未拉（加工版，主表在队列）。
+
+## 32. 每日狩猎 2026-12-26（详见 survey-hunt-daily-20261226.md）
+样本/文档入 warehouse/raw/hunt-daily-20261226/（manifest.json 带 sha256，104 文件约 27.1MB）。HF 24+3 组关键词共 1,313 候选 + GitHub 10 组搜索。
+| 名称 | 类别 | 覆盖 | Licence | PIT | 分级 | 入库状态 |
+|---|---|---|---|---|---|---|
+| QuantFeatures/us-stocks-8k（HF，2026-12-26 新发布） | 8-K 事件+股息 | Russell 3000 自 2008；dividends 表带 declaration/record/ex/pay 四日期+环比变化 | 全量 Evaluation License（生产禁）；样本 Sample License（禁再分发） | accepted_at 秒级 | B+ | gated-manual 未下载（未提交个人信息）；商用 licence 待 FongFong 决定是否邮件询价 |
+| dfjmax/index-constituents（GitHub） | S&P500 成分 PIT | 1,476 段 membership 自 1993-12-31，含退出成员/era ticker；renames 51 条（CIK 据）；源 S&P 官方 xls via Wayback，manifest 逐文件 sha256 | MIT | membership 日期边界 | A- | 全仓已下载（tar 3.85MB）；fja05680/indexkit 对账第三源 |
+| austin-starks/congressional-stock-trades（HF） | 国会交易 | House+Senate PTR 2012 起，191,882 交易行/187,288 对账版本，filing 最新 2026-12-23，97.6MB | **5 U.S.C. §13107(c)：源报告禁止商业使用（媒体传播除外）——此限制对 ZipLime congress-trading 等一切转存同样适用，§3/§11 国会源加此法务标记** | audited PIT（事件版本对账） | B（法务标记） | 仅下 LICENSE_DATA/METHODOLOGY 文档，未下数据 |
+| austin-starks/sec-ownership-disclosures（GitHub） | 工具 | EDGAR Form 3/4/5+13F 自建 PIT lake，核心列 first-knowable 时间；附已发布 Parquet/SQLite 快照 | MIT | 是 | A-（工具） | 候选引入（与 edgartools 互补） |
+| japan-opendata/us-sec-form4-insider-trading（HF） | Form 4 | 仅 2026Q3，59,885 行实测；姓名/住所脱敏（owner_cik 保留） | CC0-1.0 | filing_date（无秒级戳） | B- | 全量 parquet 5.46MB 已下（单季对账样本） |
+| JohnVeds15/sec-form4-insider-clusters（HF） | insider cluster 衍生信号 | 2026-09-27 起日更 jsonl | CC0-1.0 | 事件日 | B | 样本已下；全量版 Gumroad $19 未购 |
+| holdingsintel/holdingsintel-open-data（GitHub） | 13F | 2025-Q1 起季度，540+ 基金，逐行链 SEC filing | CC BY 4.0 | filing 链接 | B | 前向积累参照，未下载 |
+证伪：OperyaAI/Equity（16.7GB）主体为 DoltHub stocks/options（已登记）改打包+Kaggle 杂烩+Syncster research-only，定 B 衍生不下载；shardul0701 的 NQ100/SP500 survivorship 集与其已黑名单 Russell 造假集同作者，扩黑名单至其全系（C）；SpecStreamAI 13F 集仅 32KB teaser 样本（C）；fizland 集每集 6 行玩具（C）。
