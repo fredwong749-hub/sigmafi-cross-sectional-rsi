@@ -27,11 +27,16 @@ from .scoring import HORIZONS, cross_section, freeze, summarize
 CAPITAL = 10_000_000.
 
 
-def version(data):
-    return Version("synthetic-01", data.release, data.release + ":frozen", GRAMMAR, REGISTRY,
+def version(data, protocol=None):
+    base = Version("synthetic-01", data.release, data.release + ":frozen", GRAMMAR, REGISTRY,
                    fingerprint(ROOT), "synthetic-vwap-broker-v1", "fixture-train-only",
                    data.release, "no-reference-book", "one-candidate", "diagnostic-only",
                    "no-feedback", "synthetic-fixed-price-1")
+    if protocol is None:
+        return base
+    return replace(base, season_id="hc6-fixture-1", book_version="permuted-fixture-book-1",
+                   family_id=digest(protocol), split_version="synthetic-2025-07/2026-07",
+                   gate_version="P06a-fixture-1")
 
 
 def _public_time(row):
@@ -158,7 +163,8 @@ def _serialize(value):
         raise TypeError(type(obj).__name__)
     return json.loads(json.dumps(value, default=default, allow_nan=False))
 
-def _run(data, plan, sign):
+
+def _run(data, plan, sign, *, cascade=False):
     cfg = config()
     cal, h, arm = data.schedule, cfg["horizon_days"], plan.arm
     schedule = batches(cal, horizon=h)
@@ -171,28 +177,49 @@ def _run(data, plan, sign):
     # Freeze ALL target shares before any outcome or post-decision tape read.
     prepared = [_prepare(data, plan, b, sign) for b in schedule]
     locks = [digest(_serialize(x[0])) for x in prepared]
-    nav, book, prior_mark = CAPITAL, None, None
-    tables, weeks, panels = {}, [], []
-    pending, gaps = False, False
-    close = None
-    for i, (batch, (lock, scores, terms)) in enumerate(zip(schedule, prepared)):
+    # Freeze the synthetic comparator before reading any labels. The control
+    # arm always runs the full evaluation, including when training IC is poor.
+    screen = None
+    if cascade and arm == "main":
+        from .reference import reference
+        screen = reference([lock for lock, _, _ in prepared])
+        if screen["status"] == "REJECT":
+            return dict(state="EARLY_STOP", reason="BOOK_CORRELATION", reference=screen,
+                        lock_hashes=locks, weeks=[], validation_label=None)
+
+    prior_mark = None
+    tables, inputs = {}, []
+    for batch, (_, scores, _) in zip(schedule, prepared):
         tape = _partition(data.windows(batch, arm), data, arm, "execution")
         entry = _prices(tape, data, batch.entry)
         if prior_mark is not None and prior_mark != entry:
             raise MarketError("PRICE_CHAIN_BREAK")
-        fills = _orders(data, cal.sessions[batch.entry], book, lock["target"], terms, entry, nav, cfg)
         labels, eligible, exits = _labels(data, batch, arm, tape, entry)
         if h not in labels:
             raise MarketError("PRIMARY_HORIZON_PENDING")
         prior_mark = exits[h]
         tables[scores.day] = cross_section(scores, eligible, min_names=2 if data.small else 20)
-        w = settle(fills, labels[h], nav=nav, previous=book, boundary=data.boundary,
+        inputs.append((entry, labels[h], eligible[h]))
+    if cascade and arm == "main" and not data.small:
+        diag = summarize(tables, cfg)["research"][h]
+        if diag["n"] == len(schedule) and False in diag["diagnostic"].values():
+            return _serialize(dict(state="EARLY_STOP", reason="IC_SCREEN", reference=screen,
+                                   lock_hashes=locks, weeks=[], screen=diag, validation_label=None))
+
+    nav, book = CAPITAL, None
+    weeks, panels = [], []
+    pending, gaps = False, False
+    close = None
+    for i, (batch, (lock, scores, terms)) in enumerate(zip(schedule, prepared)):
+        entry, primary, eligible = inputs[i]
+        fills = _orders(data, cal.sessions[batch.entry], book, lock["target"], terms, entry, nav, cfg)
+        w = settle(fills, primary, nav=nav, previous=book, boundary=data.boundary,
                    **_fee_schedule(batch, cal, fills))
         gaps |= any(f.gap > 1e-8 for f in fills.values())
-        pending |= any(x is None for x in eligible[h].values())
+        pending |= any(x is None for x in eligible.values())
         panels.append(dict(lock=lock, lock_hash=locks[i], sample=tables[scores.day],
                            fills={s: asdict(f) for s, f in fills.items()},
-                           labels={s: asdict(y) for s, y in labels[h].items()},
+                           labels={s: asdict(y) for s, y in primary.items()},
                            entry=batch.entry, exit=batch.exit, settlement=asdict(w)))
         weeks.append(w)
         if w.end_nav is None:
@@ -233,15 +260,15 @@ def _run(data, plan, sign):
                      promotion="INSUFFICIENT_EVIDENCE", validation_label=None))
 
 
-def run_candidate(path, data, *, arm, request, proposal, generation=1):
+def run_candidate(path, data, *, arm, request, proposal, generation=1, protocol=None):
     """Private evaluator API. Restricted to a versioned synthetic panel.
 
     Rejections never call the outcome reader. NEW charged attempts that fail
     still leave an immutable receipt. Exact retries cannot evaluate again.
     """
-    if type(data) is not Fixture:
+    if type(data) is not Fixture or data.name == "validation":
         raise Rejected("synthetic fixtures only")
-    frozen = version(data)
+    frozen = version(data, protocol)
     book = Journal(path, frozen, {"fixture": 1_000_000})
     try:
         validate(proposal)
@@ -260,8 +287,8 @@ def run_candidate(path, data, *, arm, request, proposal, generation=1):
     ticket = book.admit(trial, plan, proposal, account="fixture", micros=100)
     if ticket.fresh:
         try:
-            report = _run(data, plan, trial.direction)
-            if version(data) != frozen:
+            report = _run(data, plan, trial.direction, cascade=protocol is not None)
+            if version(data, protocol) != frozen:
                 raise MarketError("BUILD_CHANGED")
         except MarketError as exc:
             report = dict(state="BLOCKED", reason=str(exc))

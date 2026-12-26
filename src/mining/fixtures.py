@@ -62,10 +62,10 @@ def clock(at):
 
 
 @lru_cache
-def calendar(small):
+def calendar(small, *, validation=False):
     # These weeks have five sessions between roll windows. Other schedules
     # must be checked for overlap/gaps before using a continuous book.
-    first = date(2025, 7, 11)
+    first = date(2026, 7, 10) if validation else date(2025, 7, 11)
     ds = tuple(datetime.combine(first + timedelta(weeks=i), time(16), NY).astimezone(UTC)
                for i in range(1 if small else 7))
     sessions = []
@@ -82,7 +82,7 @@ class Fixture:
     name: str
 
     def __post_init__(self):
-        if self.name not in ("v06", "settled", "panel", "expensive"):
+        if self.name not in ("v06", "settled", "panel", "expensive", "planted", "validation"):
             raise ValueError("unknown fixture")
 
     @property
@@ -95,7 +95,7 @@ class Fixture:
 
     @property
     def schedule(self):
-        return calendar(self.small)
+        return calendar(self.small, validation=self.name == "validation")
 
     @property
     def members(self):
@@ -110,7 +110,7 @@ class Fixture:
 
     @property
     def allowed(self):
-        if self.name == "panel":
+        if self.name in ("panel", "planted", "validation"):
             return frozenset(FIELDS)
         return frozenset(("ocf", "profit", "assets"))
 
@@ -125,7 +125,7 @@ class Fixture:
         for i, sid in enumerate(self.members):
             cash, profit, assets = ((16, 10, 100), (22, 20, 100), (4, 5, 100), (4, 1, 100))[i] \
                 if self.small else (10 + ((i*7 + index*3) % 29), 13 + i%4, 80+i)
-            if self.name == "expensive":
+            if self.name in ("expensive", "planted", "validation"):
                 # Positive control: deliberately planted loading, not a discovery.
                 cash, profit, assets = 10+i, 10, 100
             current = dict(ocf=cash, profit=profit, assets=assets, sales=30+(11*i)%41,
@@ -158,7 +158,7 @@ class Fixture:
     def _price(self, i, index):
         if self.small:
             return 100 + max(0, index-8)*(.5-i*.2)
-        if self.name == "expensive":
+        if self.name in ("expensive", "planted", "validation"):
             first = next(k for k,d in enumerate(self.schedule.sessions)
                          if d.start > self.schedule.decisions[0])
             return 100 + .022*(index-first)*(i-12) + .6*sin(.4*index + i)

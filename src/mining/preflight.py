@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+from decimal import Decimal
 import hashlib
 import json
 import math
@@ -12,6 +13,7 @@ import sys
 import unittest
 
 from .calibration import season_risk
+from .inventory import config
 
 ROOT = Path(__file__).resolve().parents[2]
 QUEUE = "configs/mining_queue.csv"
@@ -109,10 +111,15 @@ def _check_measures(bundle: dict) -> list[str]:
         if not _number(val) or not limit <= val <= 1:
             errors.append(name)
     cal, plan = bundle["P11b"], bundle["P11a"]
-    for name, required, cap in (("random", 1000, 9), ("osap", 114, 1)):
+    cfg = config()
+    rate = Decimal(str(cfg["placebo.max_screen_pass_rate"]))
+    planned = cfg["placebo.random_expressions"]
+    if planned != 1000 or rate != Decimal(".01"):
+        errors.append("placebo protocol changed")
+    for name, required in (("random", planned), ("osap", 114)):
         count, hits = cal[name]["evaluated"], cal[name]["hits"]
         if (type(count) is not int or count != required or type(hits) is not int
-                or not 0 <= hits <= cap):
+                or not 0 <= hits < rate * required):
             errors.append(name)
     if cal["full_policy"] is not True or cal["independent"] is not True:
         errors.append("no independent full-policy replay")

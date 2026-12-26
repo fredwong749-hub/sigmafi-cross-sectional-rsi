@@ -209,10 +209,16 @@ class Journal(Ledger):
                 return Ticket(prior[0], False)
             if db.execute("SELECT 1 FROM events WHERE kind IN ('stop','dollar_stop')").fetchone():
                 raise Rejected("season halted")
+            if db.execute(
+                    "SELECT 1 FROM events WHERE kind IN ('lc_seal','lc_rank') "
+                    "AND json_extract(payload,'$.arm')=? AND (kind='lc_seal' OR "
+                    "json_extract(payload,'$.data.generation') >= ?) LIMIT 1",
+                    (trial.arm, trial.generation)).fetchone():
+                raise Rejected("round or arm sealed")
             self._available(db, trial.arm, trial.stage, trial.generation)
             spent = db.execute(
                 "SELECT coalesce(sum(json_extract(payload,'$.billing_microusd')),0) "
-                "FROM events WHERE kind='admit' AND json_extract(payload,'$.data.account')=?",
+                "FROM events WHERE kind IN ('admit','lc_charge') AND json_extract(payload,'$.data.account')=?",
                 (account,)).fetchone()[0]
             cap = policy["limits"][account]
             if spent + micros > cap:
@@ -221,7 +227,7 @@ class Journal(Ledger):
                                    (trial.identity, trial.direction)).fetchone()[0]
             trial_id = db.execute("INSERT INTO trials(arm,request,stage,generation,identity,direction)"
                                   " VALUES(?,?,?,?,?,?)", key).lastrowid
-            seq = db.execute("SELECT count(*) FROM trials WHERE arm=?", (trial.arm,)).fetchone()[0]
+            seq = db.execute("SELECT count(*) FROM trials WHERE arm=? AND stage='train'", (trial.arm,)).fetchone()[0]
             binding = digest([self.version, stamp, trial_id, uuid4().hex])
             payload = dict(stamp=stamp, binding=binding, trial_id=trial_id,
                            candidate_id=digest([plan.identity, hypothesis]),

@@ -45,3 +45,19 @@ examples, the synthetic execution ledger and the unresolved production checks.
 A diagnostic run can complete with negative net P&L. Review cost and fill flags
 separately. Real data, production isolation and independent full-policy
 validation remain open.
+
+## Statistical checks and sealed synthetic evaluation
+
+The [P06a and P07 report](docs/acceptance/p06a-p07.md) describes the
+statistical receipts, single-round selection and separate validation ledger.
+These runs use planted examples. A successful process exit only confirms a
+replay. Missing batch evidence suppresses both final counts.
+
+```sh
+PYTHONPATH=src python -m mining.pipeline --scenario cohort
+PYTHONPATH=src python -m mining.pipeline --scenario cohort --arm control
+PYTHONPATH=src python -m mining.intake
+```
+
+With no pinned D43 delivery, the third command exits 2. Keep all evidence
+packages, private receipts and SQLite journals outside the repository.
