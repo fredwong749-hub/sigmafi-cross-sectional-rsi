@@ -57,3 +57,9 @@
 - P2-6 · 公开证据与复现审计已交，待验收 · [`docs/research-astra-07-industry-evidence.md`](research-astra-07-industry-evidence.md) · `b82ca1ad`
 
 - P2-7 · 容量与降级用例已交，原估计与条件重算差额待核 · [`docs/research-astra-08-text-scale.md`](research-astra-08-text-scale.md) · `a144ac0b`
+
+- Astra 09 · 行情 PIT · 18 项用例与静态审计已交，真实行情及联调待验 · [`docs/research-astra-09-market-data-pit.md`](research-astra-09-market-data-pit.md) · `8b996b23`
+
+- Astra 10 · 同源去冗余 · 19 项用例与 64 组合成市场已交，首季不改变搜索 · [`docs/research-astra-10-factor-redundancy.md`](research-astra-10-factor-redundancy.md) · `a44854b6`
+
+- Astra 11 · 全路径零假设 · 22 项用例与简化搜索实验已交，完整 LLM 回放、风险预算待批待验 · [`docs/research-astra-11-hill-climbing-null.md`](research-astra-11-hill-climbing-null.md) · `c443196c`
