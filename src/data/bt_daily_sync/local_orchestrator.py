@@ -35,7 +35,8 @@ import os
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import date
+from uuid import uuid4
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -43,8 +44,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import (ALL_DATASETS, BY_DATASET, LOCAL_LOG, LOCAL_STAGING,
                     LOCAL_STATE, REMOTE_JOBS_DIR, DatasetSpec,
                     dropbox_path_for, export_order, manifest_dropbox_path,
-                    previous_trading_day)
-from manifest import (already_uploaded, load_state, now_iso, record_upload,
+                    as_of_for, is_trading_day, previous_trading_day)
+from manifest import (FILE_STATES, already_uploaded, load_state, now_iso, record_upload,
                       save_state, sha256_file, space_status, verify_manifest)
 
 PKG_DIR = Path(__file__).resolve().parent
@@ -93,7 +94,7 @@ def build_upload_plan(manifest: dict, staging_dir: Path) -> list[dict]:
     """manifest entries -> [{local, dropbox_path, sha256, bytes, dataset}]"""
     plan = []
     for e in manifest.get("entries", []):
-        if e["status"] not in ("ok", "cached"):
+        if e["status"] not in FILE_STATES:
             continue
         spec = BY_DATASET.get(e["dataset"])
         if spec is not None:
@@ -155,10 +156,15 @@ def push_package() -> bool:
     return True
 
 
-def trigger_export(trade_date: str, poll_timeout: int = 3600) -> bool:
+def trigger_export(trade_date: str, poll_timeout: int = 3600, *,
+                   request_id: str | None = None) -> bool:
+    request_id = request_id or uuid4().hex
+    if (not request_id.isalnum() or date.fromisoformat(trade_date).isoformat() != trade_date
+            or not is_trading_day(date.fromisoformat(trade_date))):
+        raise ValueError("invalid export request")
     logfile = f"{REMOTE_OUT}/export-{trade_date}.log"
     cmd = (f"mkdir -p {REMOTE_OUT} && setsid nohup python "
-           f"{REMOTE_JOBS_DIR}/bt_export.py --date {trade_date} "
+           f"{REMOTE_JOBS_DIR}/bt_export.py --date {trade_date} --request-id {request_id} "
            f"> {logfile} 2>&1 < /dev/null & echo TRIGGERED")
     r = sf(cmd, retries=2)
     if r.returncode != 0 or "TRIGGERED" not in r.stdout:
@@ -167,16 +173,18 @@ def trigger_export(trade_date: str, poll_timeout: int = 3600) -> bool:
     deadline = time.time() + poll_timeout
     while time.time() < deadline:
         time.sleep(30)
-        r = sf(f"test -f {REMOTE_OUT}/{trade_date}/manifest.json && echo DONE; "
-               f"tail -2 {logfile}", retries=1)
-        if "DONE" in r.stdout:
+        # A prior manifest may already exist for this date. Only our fresh
+        # request ID, rechecked after transfer, can complete this invocation.
+        r = sf(f"grep -Fq {request_id} {REMOTE_OUT}/{trade_date}/manifest.json "
+               "&& echo DONE", retries=1)
+        if r.returncode == 0 and "DONE" in r.stdout.splitlines():
             log("INFO", f"remote export finished for {trade_date}")
             return True
     log("ERROR", f"remote export timed out after {poll_timeout}s; see {logfile}")
     return False
 
 
-def pull(trade_date: str, staging: Path) -> dict | None:
+def pull(trade_date: str, staging: Path, *, request_id: str | None = None) -> dict | None:
     staging.mkdir(parents=True, exist_ok=True)
     r = run_cmd([str(SF), "get", f"{REMOTE_OUT}/{trade_date}/manifest.json",
                  str(staging / "manifest.json")], retries=3)
@@ -184,11 +192,19 @@ def pull(trade_date: str, staging: Path) -> dict | None:
         log("ERROR", "pull manifest failed")
         return None
     manifest = json.loads((staging / "manifest.json").read_text())
+    if (manifest.get("trade_date") != trade_date
+            or manifest.get("as_of") != as_of_for(trade_date)
+            or (request_id is not None and manifest.get("request_id") != request_id)):
+        log("ERROR", "stale export request")
+        return None
     for e in manifest["entries"]:
-        if e["status"] not in ("ok", "cached"):
+        if e["status"] not in FILE_STATES:
             continue
         local = staging / e["file"]
-        if local.exists() and local.stat().st_size == e["bytes"]:
+        if local.name != e["file"] or e["file"] in ("", ".", "..") or local.is_symlink():
+            raise ValueError("invalid manifest file")
+        if (local.is_file() and local.stat().st_size == e["bytes"]
+                and sha256_file(local) == e["sha256"]):
             continue
         r = run_cmd([str(SF), "get", f"{REMOTE_OUT}/{trade_date}/{e['file']}",
                      str(local)], retries=3)
@@ -223,15 +239,19 @@ def main(argv=None) -> int:
     ap.add_argument("--poll-timeout", type=int, default=3600)
     args = ap.parse_args(argv)
 
-    trade_date = args.date or previous_trading_day(
-        datetime.now(timezone.utc).date()).isoformat()
+    trade_date = args.date or previous_trading_day().isoformat()
 
     if args.dry_run:
         print(json.dumps(dry_run_plan(trade_date), indent=1, ensure_ascii=False))
         print('BT_SYNC_RESULT {"status": "dry-run"}')
         return 0
 
+    session = date.fromisoformat(trade_date)
+    if session.isoformat() != trade_date or not is_trading_day(session):
+        ap.error("not a trading session")
+    request_id = uuid4().hex
     result = {"trade_date": trade_date, "started_at": now_iso(),
+              "request_id": request_id, "scope": "transport_only",
               "status": "failed", "uploaded": 0, "skipped": 0, "bytes": 0}
     state_path = PROJECT_ROOT / LOCAL_STATE
     state = load_state(state_path)
@@ -242,15 +262,34 @@ def main(argv=None) -> int:
             raise RuntimeError("bt unreachable (key not yet added? see README)")
         if not push_package():
             raise RuntimeError("package push failed")
-        if not trigger_export(trade_date, args.poll_timeout):
+        if not trigger_export(trade_date, args.poll_timeout, request_id=request_id):
             raise RuntimeError("remote export failed")
-        manifest = pull(trade_date, staging)
+        manifest = pull(trade_date, staging, request_id=request_id)
         if manifest is None:
             raise RuntimeError("pull failed")
         problems = verify_manifest(manifest, staging)
         if problems:
             raise RuntimeError(f"manifest verify failed: {problems}")
 
+        if (manifest.get("scope") != "transport_only" or not manifest.get("symbol_count")
+                or manifest.get("request_id") != request_id):
+            raise RuntimeError("missing transport identity")
+        entries = {e["dataset"]: e for e in manifest["entries"]}
+        expected = {s.dataset for s in ALL_DATASETS}
+        if set(entries) != expected:
+            raise RuntimeError("missing or unexpected transport products")
+        unavailable = []
+        for spec in ALL_DATASETS:
+            e = entries[spec.dataset]
+            if e["file"] != f"{spec.slug}__{trade_date}.parquet":
+                raise RuntimeError("wrong transport file identity")
+            if (e["status"] in ("error", "skipped:no-reader") or
+                    (e["status"] == "no-new-data" and spec.dataset in
+                     {"equity.bars_1d:panel", "reference.universe:stocks",
+                      "reference.security_master", "equity.market_bars_1d:official"})):
+                unavailable.append(spec.dataset)
+        result["unavailable"] = unavailable
+        result["release_pinned"] = bool(manifest.get("data_release", "").strip())
         plan = build_upload_plan(manifest, staging)
         todo, skip = decide_uploads(state, plan)
         result["skipped"] = len(skip)
@@ -267,12 +306,15 @@ def main(argv=None) -> int:
                 failed += 1
         mpath = manifest_dropbox_path(trade_date)
         msha = sha256_file(staging / "manifest.json")
-        if not already_uploaded(state, mpath, msha):
+        if failed == 0 and not already_uploaded(state, mpath, msha):
             if upload_file(staging / "manifest.json", mpath):
                 record_upload(state, mpath, msha,
                               (staging / "manifest.json").stat().st_size)
                 save_state(state_path, state)
-        result["status"] = "partial" if failed else "ok"
+            else:
+                failed += 1
+        result["status"] = ("partial" if failed or unavailable
+                            or not result["release_pinned"] else "ok")
         if failed:
             log("ERROR", f"{failed} uploads failed")
     except Exception as exc:

@@ -14,8 +14,9 @@ rows, sha256, bytes per file). All platform reads go through ``sigmafi_sdk``
 readers with an explicit ``as_of`` (the data socket has no backtest ceiling;
 not passing it would read live data — a leak).
 
-Idempotent: an existing output whose sha256 still matches its manifest
-entry is kept (status ``cached``). Semi-monthly / frozen products with no
+A cache hit requires matching export scope, release, access version,
+universe, transformation and local bytes (status ``cached``).
+Semi-monthly / frozen products with no
 new data produce a ``no-new-data`` entry, not an error. A product whose SDK
 reader cannot be resolved produces ``skipped:no-reader`` — reader signatures
 are per the handbook snapshot and get confirmed on first live联调.
@@ -27,18 +28,19 @@ yet connected from the orchestrator VM).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib
 import json
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from config import (ALL_DATASETS, BY_DATASET, REMOTE_OUT_ROOT, DatasetSpec,
-                    as_of_for, export_order, previous_trading_day)
-from manifest import build_entry, build_manifest, sha256_file
+                    as_of_for, export_order, is_trading_day, previous_trading_day, session_bounds)
+from manifest import FILE_STATES, build_entry, build_manifest, sha256_file
 
 
 # ---------------------------------------------------------------------------
@@ -62,6 +64,11 @@ def resolve_reader(spec: DatasetSpec):
         return None
 
     def _read(symbols, start, end, as_of, **extra):
+        if spec.dataset == "reference.universe:stocks":
+            frame = fn(as_of=membership_cutoff(start))
+            if _symbols(frame) != symbols:
+                raise ValueError("membership changed during export")
+            return frame
         kw = dict(spec.kwargs)
         kw.update(extra)
         return fn(symbols, start, end, as_of=as_of, **kw)
@@ -69,19 +76,39 @@ def resolve_reader(spec: DatasetSpec):
     return _read
 
 
-def load_universe(as_of: str) -> list[str]:
-    """PIT universe symbols for the trade date (reference.universe:stocks).
+def membership_cutoff(trade_date: str) -> str:
+    day = date.fromisoformat(trade_date)
+    session = session_bounds(day)
+    if not session or day.isoformat() != trade_date:
+        raise ValueError("not a trading session")
+    return session[1].isoformat()
 
-    Falls back to an empty list (= reader default, whole universe) if the
-    reference reader is unavailable.
-    """
-    try:
-        from sigmafi_sdk import reference
-        df = reference.universe(as_of=as_of)
-        col = "symbol" if "symbol" in df.columns else df.columns[0]
-        return sorted(df[col].astype(str).unique().tolist())
-    except Exception:
-        return []
+
+def load_universe(as_of: str) -> list[str]:
+    """Get transport symbols at the historical date, never a default all-name read."""
+    from sigmafi_sdk import reference
+    return _symbols(reference.universe(as_of=as_of))
+
+
+def _symbols(df) -> list[str]:
+    if df is None or "symbol" not in df.columns or df.empty:
+        raise ValueError("universe unavailable or empty")
+    symbols = df["symbol"].tolist()
+    if any(not isinstance(symbol, str) or not symbol.strip() for symbol in symbols):
+        raise ValueError("missing universe symbol")
+    return sorted(set(symbols))
+
+
+def _query_id(spec: DatasetSpec, trade_date: str, as_of: str, symbols: list[str]) -> str:
+    """No cache reuse when release or access scope cannot be pinned."""
+    release = os.environ.get("SIGMAFI_DATA_RELEASE", "").strip()
+    access = os.environ.get("SIGMAFI_ACCESS_VERSION", "").strip()
+    if not release or not access:
+        return ""
+    files = ("bt_export.py", "aggregates.py", "config.py", "manifest.py")
+    key = [trade_date, as_of, membership_cutoff(trade_date), release, access, symbols, vars(spec),
+           [sha256_file(Path(__file__).with_name(f)) for f in files]]
+    return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()
 
 
 # ---------------------------------------------------------------------------
@@ -90,17 +117,26 @@ def load_universe(as_of: str) -> list[str]:
 
 def export_dataset(spec: DatasetSpec, trade_date: str, as_of: str,
                    out_dir: Path, symbols: list[str], force: bool) -> dict:
-    import pandas as pd  # container research env; local tests stub this path
+    membership_cutoff(trade_date)
+    if not symbols or not as_of:
+        raise ValueError("explicit universe and as_of required")
+    query_id = _query_id(spec, trade_date, as_of, symbols)
 
     fname = f"{spec.slug}__{trade_date}.parquet"
     out_path = out_dir / fname
     manifest_path = out_dir / "manifest.json"
-    if out_path.exists() and not force and manifest_path.exists():
+    if query_id and out_path.is_file() and not force and manifest_path.is_file():
         prev = json.loads(manifest_path.read_text())
-        for e in prev.get("entries", []):
-            if e["file"] == fname and e["status"] in ("ok", "cached"):
-                if sha256_file(out_path) == e["sha256"]:
-                    return {**e, "status": "cached"}
+        hits = [e for e in prev.get("entries", []) if e.get("file") == fname]
+        if len(hits) == 1 and (prev.get("trade_date"), prev.get("as_of"),
+                               prev.get("data_release"), prev.get("scope")) == (
+                trade_date, as_of, os.environ["SIGMAFI_DATA_RELEASE"].strip(), "transport_only"):
+            e = hits[0]
+            if (e.get("dataset") == spec.dataset and e.get("status") in FILE_STATES
+                    and e.get("query_id") == query_id
+                    and out_path.stat().st_size == e.get("bytes")
+                    and sha256_file(out_path) == e.get("sha256")):
+                return {**e, "status": "cached"}
     reader = resolve_reader(spec)
     if reader is None:
         return build_entry(spec.dataset, spec.tier, spec.category, out_path,
@@ -110,7 +146,7 @@ def export_dataset(spec: DatasetSpec, trade_date: str, as_of: str,
         df = reader(symbols, trade_date, trade_date, as_of)
     except Exception as exc:  # one bad product must not kill the day's run
         return build_entry(spec.dataset, spec.tier, spec.category, out_path,
-                           None, status="error", note=f"{type(exc).__name__}: {exc}")
+                           None, status="error", note=type(exc).__name__)
     if df is None or len(df) == 0:
         return build_entry(spec.dataset, spec.tier, spec.category, out_path,
                            0, status="no-new-data",
@@ -118,9 +154,13 @@ def export_dataset(spec: DatasetSpec, trade_date: str, as_of: str,
     if spec.tier == "B":
         from aggregates import AGGREGATES
         df = AGGREGATES[spec.aggregate](df)
-    df.to_parquet(out_path, index=False)
-    return build_entry(spec.dataset, spec.tier, spec.category, out_path,
-                       int(len(df)), note=spec.notes)
+    temp = out_path.with_suffix(".parquet.tmp")
+    df.to_parquet(temp, index=False)
+    temp.replace(out_path)
+    entry = build_entry(spec.dataset, spec.tier, spec.category, out_path,
+                        int(len(df)), note=spec.notes)
+    entry["query_id"] = query_id
+    return entry
 
 
 def plan(trade_date: str, specs: list[DatasetSpec]) -> dict:
@@ -140,29 +180,41 @@ def plan(trade_date: str, specs: list[DatasetSpec]) -> dict:
 
 
 def run_one_day(trade_date: str, specs: list[DatasetSpec], out_root: str,
-                force: bool) -> int:
+                force: bool, request_id: str = "") -> int:
+    membership_at = membership_cutoff(trade_date)
     as_of = as_of_for(trade_date)
     out_dir = Path(out_root) / trade_date
     out_dir.mkdir(parents=True, exist_ok=True)
-    symbols = load_universe(as_of)
+    # The next-day export cutoff cannot identify who belonged on trade_date.
+    # This EOD population is only for transport, not the DSL eligibility view.
+    try:
+        symbols = load_universe(membership_at)
+    except Exception as exc:
+        print(f"universe unavailable: {type(exc).__name__}", file=sys.stderr)
+        return 1
     entries = [export_dataset(s, trade_date, as_of, out_dir, symbols, force)
                for s in export_order(specs)]
-    manifest = build_manifest(trade_date, as_of, entries,
-                              data_release=os.environ.get("SIGMAFI_DATA_RELEASE", ""))
-    (out_dir / "manifest.json").write_text(
-        json.dumps(manifest, indent=1, ensure_ascii=False))
-    bad = [e for e in entries if e["status"] == "error"]
+    release = os.environ.get("SIGMAFI_DATA_RELEASE", "").strip()
+    manifest = build_manifest(trade_date, as_of, entries, data_release=release)
+    manifest.update(request_id=request_id, membership_at=membership_at,
+                    symbol_count=len(symbols),
+                    symbols_sha256=hashlib.sha256(json.dumps(symbols).encode()).hexdigest())
+    temp = out_dir / "manifest.json.tmp"
+    temp.write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
+    temp.replace(out_dir / "manifest.json")
+    bad = [e for e in entries if e["status"] in ("error", "skipped:no-reader")]
     print(json.dumps({"trade_date": trade_date, "out": str(out_dir),
                       "totals": manifest["totals"],
                       "statuses": {s: sum(1 for e in entries if e["status"] == s)
                                    for s in {e["status"] for e in entries}}},
                      ensure_ascii=False))
-    return 1 if bad else 0
+    return 1 if bad or not release or not entries else 0
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--date", help="trade date YYYY-MM-DD (default: previous trading day)")
+    ap.add_argument("--request-id", default="")
     ap.add_argument("--datasets", help="comma-separated subset of dataset ids")
     ap.add_argument("--out-root", default=REMOTE_OUT_ROOT)
     ap.add_argument("--force", action="store_true", help="re-export even if cached")
@@ -173,8 +225,7 @@ def main(argv=None) -> int:
     ap.add_argument("--backfill-end")
     args = ap.parse_args(argv)
 
-    trade_date = args.date or previous_trading_day(
-        datetime.now(timezone.utc).date()).isoformat()
+    trade_date = args.date or previous_trading_day().isoformat()
     specs = list(ALL_DATASETS)
     if args.datasets:
         wanted = {d.strip() for d in args.datasets.split(",")}
@@ -189,18 +240,17 @@ def main(argv=None) -> int:
         return 0
 
     if args.backfill_start and args.backfill_end:
-        from datetime import date, timedelta
         p1 = [s for s in specs if s.priority == 1]
         d = date.fromisoformat(args.backfill_start)
         end = date.fromisoformat(args.backfill_end)
         rc = 0
         while d <= end:
-            if d.weekday() < 5:
+            if is_trading_day(d):
                 rc |= run_one_day(d.isoformat(), p1, args.out_root, args.force)
             d += timedelta(days=1)
         return rc
 
-    return run_one_day(trade_date, specs, args.out_root, args.force)
+    return run_one_day(trade_date, specs, args.out_root, args.force, args.request_id)
 
 
 if __name__ == "__main__":

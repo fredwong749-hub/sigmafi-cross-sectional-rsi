@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 CHUNK = 1 << 20
+FILE_STATES = ("ok", "cached")
 
 
 def sha256_file(p: Path) -> str:
@@ -39,20 +40,22 @@ def now_iso() -> str:
 
 def build_entry(dataset: str, tier: str, category: str, path: Path,
                 rows: int | None, status: str = "ok", note: str = "") -> dict:
+    has_file = status in FILE_STATES and path.is_file()
     return {
         "dataset": dataset, "tier": tier, "category": category,
         "file": path.name, "rows": rows,
-        "bytes": path.stat().st_size if path.exists() else 0,
-        "sha256": sha256_file(path) if path.exists() else "",
+        "bytes": path.stat().st_size if has_file else 0,
+        "sha256": sha256_file(path) if has_file else "",
         "status": status, "note": note,
     }
 
 
 def build_manifest(trade_date: str, as_of: str, entries: list[dict],
                    data_release: str = "") -> dict:
-    ok = [e for e in entries if e["status"] == "ok"]
+    ok = [e for e in entries if e["status"] in FILE_STATES]
     return {
         "run_id": f"bt-sync-{trade_date}",
+        "scope": "transport_only",
         "trade_date": trade_date,
         "as_of": as_of,
         "data_release": data_release,
@@ -68,23 +71,43 @@ def build_manifest(trade_date: str, as_of: str, entries: list[dict],
 
 
 def verify_manifest(manifest: dict, base_dir: Path) -> list[str]:
-    """Return a list of problems (empty = verified) for files in base_dir."""
+    """Verify every referenced file. This is never a PIT authorization."""
     problems = []
-    for e in manifest.get("entries", []):
-        if e["status"] != "ok":
+    entries = manifest.get("entries")
+    if not isinstance(entries, list) or not entries:
+        return ["missing entries"]
+    paths, products = set(), set()
+    files = nbytes = rows = 0
+    for e in entries:
+        name = e.get("file")
+        if not isinstance(name, str) or Path(name).name != name or name in {"", ".", ".."}:
+            problems.append("invalid filename")
             continue
-        p = base_dir / e["file"]
-        if not p.exists():
-            problems.append(f"missing {e['file']}")
-        elif p.stat().st_size != e["bytes"]:
-            problems.append(f"size mismatch {e['file']}")
-        elif sha256_file(p) != e["sha256"]:
-            problems.append(f"sha256 mismatch {e['file']}")
+        if name in paths or not e.get("dataset") or e["dataset"] in products:
+            problems.append(f"duplicate file or missing/duplicate dataset: {name}")
+        paths.add(name)
+        products.add(e.get("dataset"))
+        if e.get("status") not in FILE_STATES:
+            if e.get("status") not in ("error", "no-new-data", "skipped:no-reader"):
+                problems.append(f"unknown status: {name}")
+            continue
+        if any(type(e.get(k)) is not int or e[k] < 0 for k in ("rows", "bytes")):
+            problems.append(f"invalid counts: {name}")
+            continue
+        files += 1
+        nbytes += e["bytes"]
+        rows += e["rows"]
+        p = base_dir / name
+        if p.is_symlink() or not p.is_file():
+            problems.append(f"missing or unsafe {name}")
+        elif not e["bytes"] or p.stat().st_size != e["bytes"]:
+            problems.append(f"size mismatch {name}")
+        elif sha256_file(p) != e.get("sha256"):
+            problems.append(f"sha256 mismatch {name}")
     totals = manifest.get("totals", {})
-    ok_bytes = sum(e["bytes"] for e in manifest.get("entries", [])
-                   if e["status"] == "ok")
-    if totals.get("bytes") not in (None, ok_bytes):
-        problems.append("totals.bytes mismatch")
+    for key, actual in (("files", files), ("bytes", nbytes), ("rows", rows)):
+        if totals.get(key) != actual:
+            problems.append(f"totals.{key} mismatch")
     return problems
 
 

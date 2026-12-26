@@ -24,6 +24,11 @@ manifest as ``skipped:no-reader`` instead of failing the run.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from functools import lru_cache
+from zoneinfo import ZoneInfo
+
+import exchange_calendars as xcals
 
 # Dropbox taxonomy (must stay in sync with src/data/dropbox_sync.py CATEGORIES)
 DROPBOX_BASE = "/SigmaFi-Data"
@@ -196,28 +201,41 @@ def manifest_dropbox_path(trade_date: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Trading-day helpers (weekday calendar; exchange holidays injectable —
-# for production联调 swap in reference.trading_calendar from the platform)
+# Use the pinned XNYS schedule for the transport and regular-hours filters.
+# It does not assign any market, receipt or strategy decision timestamps.
 # ---------------------------------------------------------------------------
-from datetime import date, timedelta  # noqa: E402
+@lru_cache(maxsize=8)
+def _calendar(year: int):
+    # Include neighboring sessions even when Jan 1 and Dec 31 are closed.
+    return xcals.get_calendar("XNYS", start=f"{year - 1}-12-01", end=f"{year + 1}-01-31")
+
+
+def is_trading_day(d: date) -> bool:
+    return _calendar(d.year).is_session(d)
+
+
+def session_bounds(d: date) -> tuple[datetime, datetime] | None:
+    """UTC [open, close) for XNYS regular trading, or None on a closed day."""
+    if not is_trading_day(d):
+        return None
+    calendar = _calendar(d.year)
+    return calendar.session_open(d), calendar.session_close(d)
 
 
 def previous_trading_day(today: date | None = None,
                          holidays: frozenset[date] = frozenset()) -> date:
-    """Most recent completed trading day strictly before ``today``."""
-    d = (today or date.today()) - timedelta(days=1)
-    while d.weekday() >= 5 or d in holidays:
+    """Last XNYS session before the NY date, excluding any extra closures."""
+    d = (today or datetime.now(ZoneInfo("America/New_York")).date()) - timedelta(days=1)
+    while d in holidays or not is_trading_day(d):
         d -= timedelta(days=1)
     return d
 
 
 def as_of_for(trade_date: str) -> str:
-    """Decision timestamp pinned for a trade date's export.
+    """Transport ceiling at 13 UTC on the next civil day (08 EST or 09 EDT).
 
-    T+1 products land overnight and most morning-known reference data is
-    known by 08:00 ET, so exports for date D are read with
-    as_of = D+1 13:00 UTC. The socket has no backtest time ceiling, so
-    passing as_of on *every* read is our own leak discipline (DATA.md §5).
+    This limits the export read only. Every feature needs its own historical
+    or forward visibility evidence and must respect the decision cutoff.
     """
     d = date.fromisoformat(trade_date) + timedelta(days=1)
     return f"{d.isoformat()}T13:00:00+00:00"

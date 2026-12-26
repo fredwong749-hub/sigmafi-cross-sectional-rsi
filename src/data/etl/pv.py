@@ -23,13 +23,13 @@ import pandas as pd
 
 from .clean import add_lineage, normalize_ticker
 from .contracts import LINEAGE_COLUMNS, ColumnSpec, TableContract
-from .validate import (ValidationReport, check_pit, check_primary_key,
+from .validate import (CheckResult, ValidationReport, check_pit, check_primary_key,
                        check_schema, coverage_report, split_quarantine)
 
-ETL_VERSION = "etl-0.1.0"
+ETL_VERSION = "pv-0.2.0"
 
 PV_CONTRACT = TableContract(
-    name="pv_daily", version=1,
+    name="pv_daily", version=2,
     columns=(
         ColumnSpec("symbol", "string", nullable=False),
         ColumnSpec("date", "datetime", nullable=False),
@@ -42,68 +42,154 @@ PV_CONTRACT = TableContract(
         ColumnSpec("volume", "float", unit="shares"),
         ColumnSpec("zero_volume", "bool", nullable=False),
         ColumnSpec("gap_flag", "bool", nullable=False),
+        ColumnSpec("gap_known", "bool", nullable=False),
+        ColumnSpec("availability_basis", "string", nullable=False),
+        ColumnSpec("revision_seq", "int", nullable=False),
+        ColumnSpec("sid", "string"),
         ColumnSpec("entity_resolved", "bool", nullable=False),
     ) + LINEAGE_COLUMNS,
-    primary_key=("symbol", "date", "corpus_available_at"),
+    primary_key=("symbol", "date", "revision_seq", "corpus_available_at"),
     licence_class="red",
     source="defeatbeta/yahoo-finance-data US stock_prices (prototype)")
+
+
+def _map_sid(df, master):
+    """Map only versioned, effective share-class records. An issuer list is insufficient."""
+    sid = pd.Series(pd.NA, index=df.index, dtype="string")
+    columns = {"primary_ticker", "sid", "valid_from", "valid_to", "known_at"}
+    if master is None or master.empty or not columns.issubset(master):
+        return sid
+    m = master[sorted(columns)].copy()
+    if not isinstance(m.known_at.dtype, pd.DatetimeTZDtype) or m.known_at.isna().any():
+        raise ValueError("security master needs an aware known_at")
+    m["symbol"] = normalize_ticker(m["primary_ticker"])
+    m["valid_from"] = pd.to_datetime(m.valid_from, utc=True)
+    m["valid_to"] = pd.to_datetime(m.valid_to, utc=True)
+    if (m.valid_from.isna() | (m.valid_to <= m.valid_from)).any():
+        raise ValueError("invalid security-master interval")
+    keys = df[["symbol", "date", "market_available_at"]].reset_index(names="_row")
+    joined = keys.merge(m.dropna(subset=["symbol"]), on="symbol", how="inner")
+    eligible = joined.loc[(joined.valid_from <= joined.date) &
+                          (joined.valid_to.isna() | (joined.date < joined.valid_to)) &
+                          (joined.known_at <= joined.market_available_at)]
+    if eligible._row.duplicated().any() or eligible.sid.astype("string").fillna("").eq("").any():
+        raise ValueError("ambiguous security mapping")
+    sid.loc[eligible._row] = eligible.sid.astype(str).to_numpy()
+    return sid
+
+
+def _continuous(df):
+    """Conservative prototype segmentation. Holidays may cause extra resets.
+
+    No ID mapping means symbol-only research diagnostics, never PIT approval.
+    Explicit identity changes, revisions and missing weekdays break a series.
+    """
+    delta = df.date.diff()
+    adjacent = delta.eq(pd.Timedelta(days=1)) | (
+        delta.eq(pd.Timedelta(days=3)) & df.date.dt.weekday.eq(0))
+    identity = df.sid.fillna("").eq(df.sid.shift().fillna(""))
+    # Adjusted prices from different vendor snapshots may have incompatible
+    # bases even when both expose the same close_adj field name.
+    identity &= df.source_revision.eq(df.source_revision.shift())
+    unique = ~df.duplicated(["symbol", "date"], keep=False)
+    return (adjacent & identity & df.symbol.eq(df.symbol.shift()) &
+            unique & unique.shift(fill_value=False)).fillna(False)
 
 
 def clean_pv(raw: pd.DataFrame, source_revision: str,
              corpus_available_at: pd.Timestamp,
              security_master: pd.DataFrame | None = None,
              gap_threshold: float = 0.5):
-    """raw columns expected (defeatbeta): symbol, report_date/date,
-    open, high, low, close, adj_close, volume (names normalized by
-    caller via rename map if needed)."""
+    """Prototype only. Missing historical vintages are marked receipt_only.
+
+    Explicit market_available_at must be timezone-aware and version-specific.
+    If there are multiple versions, revision_seq must be provided by the
+    source. An unversioned conflicting pair is quarantined in full.
+    """
+    if pd.isna(corpus_available_at) or pd.Timestamp(corpus_available_at).tzinfo is None:
+        raise ValueError("explicit timezone-aware receipt required")
+    if not source_revision:
+        raise ValueError("missing source revision")
+    raw = raw.reset_index(drop=True)
     df = pd.DataFrame()
     df["symbol"] = normalize_ticker(raw["symbol"])
     df["date"] = pd.to_datetime(raw["date"], utc=True).dt.normalize()
     for c in ["open", "high", "low", "close", "close_adj", "volume"]:
-        df[c] = pd.to_numeric(raw[c], errors="coerce") if c in raw else np.nan
-    df["adj_factor"] = df["close_adj"] / df["close"]
-    df["zero_volume"] = (df["volume"].fillna(0) <= 0).astype(bool)
+        df[c] = pd.to_numeric(raw[c], errors="coerce").astype(float) if c in raw else np.nan
+    df["adj_factor"] = df["close_adj"] / df["close"].where(df["close"] > 0)
+    df["zero_volume"] = df.volume.eq(0)
     df["event_time"] = df["date"]
-    # EOD bar knowable after close: next UTC midnight is conservative.
-    df["market_available_at"] = df["date"] + pd.Timedelta(days=1)
     df["corpus_available_at"] = corpus_available_at
-
-    df = df.sort_values(["symbol", "date"]).reset_index(drop=True)
-    prev_close = df.groupby("symbol")["close"].shift(1)
-    prev_date = df.groupby("symbol")["date"].shift(1)
-    overnight = df["open"] / prev_close - 1
-    consecutive = (df["date"] - prev_date).dt.days <= 4
-    df["gap_flag"] = (consecutive & (overnight.abs() > gap_threshold)
-                      ).fillna(False).astype(bool)
-
-    df["entity_resolved"] = False
-    if security_master is not None and len(security_master):
-        known = set(normalize_ticker(security_master["primary_ticker"])
-                    .dropna())
-        df["entity_resolved"] = df["symbol"].isin(known).astype(bool)
-
+    if "market_available_at" in raw:
+        if not isinstance(raw.market_available_at.dtype, pd.DatetimeTZDtype):
+            raise ValueError("market_available_at must be timezone aware")
+        df["market_available_at"] = raw.market_available_at.dt.tz_convert("UTC")
+        df["availability_basis"] = "source_version"
+    else:
+        # Receipt bounds this physical snapshot only. No historical inference.
+        df["market_available_at"] = corpus_available_at
+        df["availability_basis"] = "receipt_only"
+    df["revision_seq"] = raw.get("revision_seq", 0)
+    if (not pd.api.types.is_integer_dtype(df.revision_seq) or df.revision_seq.isna().any()
+            or (df.revision_seq < 0).any()):
+        raise ValueError("invalid revision sequence")
+    for name in ("processed_at", "withdrawn"):
+        if name in raw:
+            df[name] = raw[name]
+    df["sid"] = _map_sid(df, security_master)
+    df["entity_resolved"] = df.sid.notna()
     df = add_lineage(df, source_dataset="pv_daily_defeatbeta",
                      source_revision=source_revision,
                      etl_version=ETL_VERSION, licence_class="red")
 
     reasons = pd.Series("", index=df.index, dtype=object)
-    reasons[df["symbol"].isna()] += "bad_symbol;"
-    reasons[df["close"].isna() | (df["close"] <= 0)] += "bad_close;"
-    ohlc_bad = ((df["high"] < df["low"]) | (df["high"] < df["close"]) |
-                (df["low"] > df["close"])).fillna(False)
-    reasons[ohlc_bad] += "ohlc_order;"
-    reasons[df["volume"].fillna(0) < 0] += "negative_volume;"
-    dup = df.duplicated(["symbol", "date"], keep="last")
-    reasons[dup] += "duplicate_symbol_date;"
-    reasons = reasons.str.rstrip(";")
+    reasons[df.symbol.isna()] += "bad_symbol;"
+    reasons[df.date.isna() | df.market_available_at.isna()] += "missing_clock;"
+    for name in ("open", "high", "low", "close"):
+        reasons[~np.isfinite(df[name]) | (df[name] <= 0)] += f"bad_{name};"
+    reasons[df.close_adj.notna() & (~np.isfinite(df.close_adj) | (df.close_adj <= 0))] += "bad_adjusted;"
+    reasons[~(df.open.between(df.low, df.high) & df.close.between(df.low, df.high))] += "ohlc_order;"
+    reasons[df.volume < 0] += "negative_volume;"
+    reasons[~np.isfinite(df.volume)] += "missing_volume;"
 
-    curated, quarantine = split_quarantine(df, reasons)
+    # Collapse exact retransmissions only. All conflicting rows, including
+    # retransmissions of a conflict, stay outside the curated table.
+    keys = ["symbol", "date", "revision_seq"]
+    distinct = df.loc[df.duplicated(keys, keep=False)].drop_duplicates()
+    conflicts = distinct[distinct.duplicated(keys, keep=False)]
+    if not conflicts.empty:
+        mask = pd.MultiIndex.from_frame(df[keys]).isin(pd.MultiIndex.from_frame(conflicts[keys]))
+        reasons[mask] += "revision_conflict;"
+    # Avoid resurrecting an earlier price after quarantining a bad correction.
+    if "revision_seq" in raw:
+        bad_keys = df.loc[reasons.ne(""), ["symbol", "date"]]
+        if not bad_keys.empty:
+            affected = pd.MultiIndex.from_frame(df[["symbol", "date"]]).isin(
+                pd.MultiIndex.from_frame(bad_keys))
+            reasons[affected & reasons.eq("")] += "incomplete_revision_chain;"
+    repeats = df.duplicated(keys, keep=False)
+    duplicate_idx = df.loc[repeats].duplicated()
+    reasons.loc[duplicate_idx.index[duplicate_idx]] += "duplicate_symbol_date;"
+    curated, quarantine = split_quarantine(df, reasons.str.rstrip(";"))
+    curated = curated.sort_values(keys).reset_index(drop=True)
+    # The legacy gap is a snapshot diagnostic. Never precompute a flag on
+    # all vintages and then smuggle future revision presence through the flag.
+    known = _continuous(curated) & curated.availability_basis.eq("receipt_only")
+    curated["gap_known"] = known.astype(bool)
+    overnight = curated.open / curated.close.shift() - 1
+    curated["gap_flag"] = (known & (overnight.abs() > gap_threshold)).astype(bool)
     report = ValidationReport(table=PV_CONTRACT.name, rows_in=len(raw),
                               rows_curated=len(curated),
                               rows_quarantined=len(quarantine))
     report.checks = [check_schema(curated, PV_CONTRACT),
                      check_primary_key(curated, PV_CONTRACT),
                      check_pit(curated, PV_CONTRACT, corpus_available_at)]
+    report.checks.append(CheckResult(
+        "pv_version_evidence",
+        bool(len(curated) and curated.availability_basis.eq("source_version").all()
+             and conflicts.empty and not df.market_available_at.isna().any()
+             and not reasons.str.contains("incomplete_revision_chain").any()),
+        "Receipt-only snapshots and conflicts cannot certify historical prices."))
     report.coverage = coverage_report(curated, "zero_volume")
     if len(quarantine):
         codes = (quarantine["_quarantine_reasons"].str.split(";")
@@ -114,23 +200,28 @@ def clean_pv(raw: pd.DataFrame, source_revision: str,
 
 
 def derived_pv(curated: pd.DataFrame, windows=(20, 60)) -> pd.DataFrame:
-    """Trailing-only derived features per symbol. Returns long frame
-    keyed (symbol, date) with adv/dollar_vol/vol/parkinson/amihud/
-    corwin_schultz columns per window. Uses split-consistent basis:
-    dollar volume from raw close x raw volume; returns from close_adj
-    (total return) when available else close."""
-    df = curated.sort_values(["symbol", "date"]).copy()
-    px = df["close_adj"].where(df["close_adj"].notna(), df["close"])
-    df["_ret"] = np.log(px / px.groupby(df["symbol"]).shift(1))
+    """Red-licence diagnostics on one as-of snapshot, never evaluator inputs.
+
+    adv is shares, dollar_vol a close-times-shares proxy, vol and parkinson
+    annualized. Use only complete windows. No raw/adjusted return fallback.
+    """
+    if "withdrawn" in curated and curated.withdrawn.fillna(True).any():
+        raise ValueError("apply withdrawals before computing windows")
+    if curated.duplicated(["symbol", "date"]).any():
+        raise ValueError("resolve revisions before computing windows")
+    df = curated.sort_values(["symbol", "date"]).reset_index(drop=True)
+    segment = (~_continuous(df)).cumsum()
+    px = df["close_adj"]
+    df["_ret"] = np.log(px / px.groupby(segment).shift(1))
     df["_dvol"] = df["close"] * df["volume"]
     df["_hl"] = np.log(df["high"] / df["low"])
     # Corwin-Schultz (2012) two-day estimator, negative -> 0.
     beta = (df["_hl"] ** 2 +
-            df.groupby("symbol")["_hl"].shift(1) ** 2)
+            df.groupby(segment)["_hl"].shift(1) ** 2)
     h2 = pd.concat([df["high"],
-                    df.groupby("symbol")["high"].shift(1)], axis=1).max(axis=1)
+                    df.groupby(segment)["high"].shift(1)], axis=1).max(axis=1)
     l2 = pd.concat([df["low"],
-                    df.groupby("symbol")["low"].shift(1)], axis=1).min(axis=1)
+                    df.groupby(segment)["low"].shift(1)], axis=1).min(axis=1)
     gamma = np.log(h2 / l2) ** 2
     k = 3 - 2 * np.sqrt(2)
     alpha = ((np.sqrt(2 * beta) - np.sqrt(beta)) / k
@@ -138,23 +229,24 @@ def derived_pv(curated: pd.DataFrame, windows=(20, 60)) -> pd.DataFrame:
     df["_cs"] = (2 * (np.exp(alpha) - 1) / (1 + np.exp(alpha))).clip(lower=0)
     df["_amihud"] = df["_ret"].abs() / df["_dvol"].replace(0, np.nan)
 
-    out = df[["symbol", "date"]].copy()
-    g = df.groupby("symbol")
+    out = df[["symbol", "date", "sid", "entity_resolved", "licence_class",
+              "source_revision", "availability_basis"]].copy()
+    g = df.groupby(segment)
     for w in windows:
         out[f"adv_{w}"] = g["volume"].transform(
-            lambda s: s.rolling(w, min_periods=w // 2).mean())
+            lambda s: s.rolling(w, min_periods=w).mean())
         out[f"dollar_vol_{w}"] = g["_dvol"].transform(
-            lambda s: s.rolling(w, min_periods=w // 2).mean())
+            lambda s: s.rolling(w, min_periods=w).mean())
         out[f"vol_{w}"] = g["_ret"].transform(
-            lambda s: s.rolling(w, min_periods=w // 2).std()
+            lambda s: s.rolling(w, min_periods=w).std()
             * np.sqrt(252))
         out[f"parkinson_{w}"] = g["_hl"].transform(
-            lambda s: np.sqrt((s ** 2).rolling(w, min_periods=w // 2)
+            lambda s: np.sqrt((s ** 2).rolling(w, min_periods=w)
                               .mean() / (4 * np.log(2))) * np.sqrt(252))
         out[f"amihud_{w}"] = g["_amihud"].transform(
-            lambda s: s.rolling(w, min_periods=w // 2).mean())
+            lambda s: s.rolling(w, min_periods=w).mean())
         out[f"corwin_schultz_{w}"] = g["_cs"].transform(
-            lambda s: s.rolling(w, min_periods=w // 2).mean())
+            lambda s: s.rolling(w, min_periods=w).mean())
     return out
 
 

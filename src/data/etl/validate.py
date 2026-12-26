@@ -111,37 +111,76 @@ def check_pit(df: pd.DataFrame, contract: TableContract,
       and must be flagged, not silently accepted).
     - no market_available_at after ingest_time (future-dated rows).
     """
-    ev = pd.to_datetime(df[contract.event_time_col], utc=True)
-    mk = pd.to_datetime(df[contract.market_available_col], utc=True)
-    cp = pd.to_datetime(df[contract.corpus_available_col], utc=True)
+    names = [contract.event_time_col, contract.market_available_col,
+             contract.corpus_available_col]
+    if any(k not in df or not isinstance(df[k].dtype, pd.DatetimeTZDtype) for k in names):
+        return CheckResult("pit_dual_clock", False, "missing or timezone-naive clock")
+    ev, mk, cp = (df[k] for k in names)
+    missing = int(df[names].isna().any(axis=1).sum())
     before_event = int((mk < ev).sum())
     corpus_before_market = int((cp < mk - pd.Timedelta(days=1)).sum())
     future = 0
     if ingest_time is not None:
-        future = int((mk > ingest_time).sum())
-    passed = before_event == 0 and future == 0
-    return CheckResult(
-        "pit_dual_clock", passed,
-        detail=(f"market_before_event={before_event} "
-                f"corpus_before_market={corpus_before_market} "
-                f"future_dated={future}"),
-        metrics={"market_before_event": before_event,
-                 "corpus_before_market": corpus_before_market,
-                 "future_dated": future})
+        if pd.isna(ingest_time) or pd.Timestamp(ingest_time).tzinfo is None:
+            return CheckResult("pit_dual_clock", False, "invalid ingest_time")
+        future = int(((mk > ingest_time) | (cp > ingest_time)).sum())
+    metrics = {"market_before_event": before_event,
+               "corpus_before_market": corpus_before_market,
+               "future_dated": future, "missing_clock": missing}
+    return CheckResult("pit_dual_clock", not any(metrics.values()),
+                       detail=" ".join(f"{k}={v}" for k, v in metrics.items()),
+                       metrics=metrics)
 
 
 def pit_asof(df: pd.DataFrame, contract: TableContract,
              decision_time: pd.Timestamp,
-             key_cols: list[str]) -> pd.DataFrame:
-    """Rows visible at decision_time: market clock only, latest revision
-    per key. This is the only sanctioned read path for backtests."""
-    mk = pd.to_datetime(df[contract.market_available_col], utc=True)
-    visible = df[mk <= decision_time].copy()
-    visible["_mk"] = pd.to_datetime(
-        visible[contract.market_available_col], utc=True)
-    visible = visible.sort_values("_mk").drop_duplicates(
-        key_cols, keep="last").drop(columns="_mk")
-    return visible
+             key_cols: list[str], *, mode: str = "history") -> pd.DataFrame:
+    """Resolve one verified partition at a time.
+
+    History models public availability. Forward replay additionally requires
+    actual arrival and processed_at (the last required consumption gate).
+    No implicit timezone, ingest-time fallback or physical-last tie breaker.
+    """
+    if mode not in ("history", "forward") or not key_cols:
+        raise ValueError("PIT mode and economic key required")
+    cutoff = pd.Timestamp(decision_time)
+    if pd.isna(cutoff) or cutoff.tzinfo is None:
+        raise ValueError("explicit timezone-aware decision_time required")
+    mk = contract.market_available_col
+    cp = contract.corpus_available_col
+    if not isinstance(df[mk].dtype, pd.DatetimeTZDtype) or df[mk].isna().any():
+        raise ValueError("missing or naive public clock")
+    visible = df.loc[df[mk] <= cutoff].copy()
+    if not check_pit(visible, contract).passed:
+        raise ValueError("invalid clock ordering or missing evidence")
+    if contract.name == "pv_daily" and (
+        "availability_basis" not in visible or
+        not visible["availability_basis"].isin(["source_version"]).all()
+    ):
+        raise ValueError("unverified price vintage")
+    if mode == "forward":
+        visible = visible.loc[visible[cp] <= cutoff]
+        ready = "processed_at"
+        if (ready not in visible or not isinstance(visible[ready].dtype, pd.DatetimeTZDtype)
+                or visible[ready].isna().any() or (visible[ready] < visible[cp]).any()):
+            raise ValueError("forward replay requires verified processed_at")
+        visible = visible.loc[visible[ready] <= cutoff]
+    if visible[key_cols].isna().any().any():
+        raise ValueError("missing economic identity")
+    priority = "revision_seq" if "revision_seq" in visible else mk
+    if priority == "revision_seq":
+        seq = visible[priority]
+        if not pd.api.types.is_integer_dtype(seq) or seq.isna().any() or (seq < 0).any():
+            raise ValueError("invalid revision sequence")
+    visible = visible.drop_duplicates()
+    if visible.duplicated([*key_cols, priority]).any():
+        raise ValueError("conflicting visible revisions")
+    selected = visible.sort_values([*key_cols, priority]).drop_duplicates(key_cols, keep="last")
+    if "withdrawn" in selected:
+        if not pd.api.types.is_bool_dtype(selected.withdrawn) or selected.withdrawn.isna().any():
+            raise ValueError("unknown withdrawal status")
+        selected = selected.loc[~selected.withdrawn]
+    return selected
 
 
 def coverage_report(df: pd.DataFrame,

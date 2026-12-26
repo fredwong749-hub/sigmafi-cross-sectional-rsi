@@ -18,15 +18,25 @@ signals as primary alpha source.
 ## Layout
 
 - `docs/` — architecture, research notes, data source selection
-- `src/evaluator/` — IC/ICIR, cost model, acceptance thresholds, placebo tests
+- `src/mining/` — PIT, redundancy, trial accounting, calibration and preflight checks
 - `src/ledger/` — trial ledger schema and counting rules
-- `src/dsl/` — factor DSL grammar and validation
+- `docs/dsl-spec-final.md` — factor DSL implementation requirements
 - `src/data/` — PIT panel builders, entity resolution, text scoring
 - `configs/` — universe, evaluator thresholds, experiment configs
 - `tests/` — time-travel, label-shuffle, leakage tests
 
-## Status
+## Phase 0 · formal mining blocked
 
-Phase 0: corpus audit, entity resolution v1, evaluator + ledger + placebo
-calibration. Data team joins in ~2 weeks for universe expansion and vendor
-procurement (see `docs/data-sources.md`).
+See the [development queue and release gates](docs/opus-task-queue.md) and
+[59-case manifest](configs/mining_queue.csv). From a full checkout, run
+
+```sh
+python -m pip install -e '.[test]'
+python -m pytest -q
+PYTHONPATH=src python -m mining.preflight --synthetic-only
+PYTHONPATH=src python -m mining.preflight
+```
+
+The last command exits 2 without reviewed evidence. Passing synthetic tests
+does not authorize search, holdout access or trading. The full DSL, production
+evaluator and independent full-policy validation remain open.
