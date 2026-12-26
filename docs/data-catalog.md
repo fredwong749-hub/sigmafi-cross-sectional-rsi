@@ -645,3 +645,10 @@ borrow 日频开源替代、预期 PIT 历史、指数成分开源重建、期�
 - Eventwren revision 复查：head 仍 ec401309（lastModified 2026-12-20T04:42Z）与首期存档 snapshot-20261225 完全一致，上游未刷新，未重复下载；下期周频抓取前先查 revision。
 - pytest 57/57 全绿复验。上轮 dropbox_sync 已完成（uploaded=2 skipped=4891 failed=0），当前无同步进程。
 - bt 验证后续（bt-verification-20261226.md 已落盘）：bt_daily_sync 4 处签名差异待改（features.read 按特征名、load_universe 显式 all_common、reference.security_master→securities 候选、short_interest reader 已确认 fundamentals.short_interest；labels.forward 产品不存在须自建）——代码归 Opus 分工，待联调排期。
+
+## 27. 2026-12-26 04:33 CST 轮次更新（详见 survey-ziplime-revisions-20261226m.md / survey-finra-20261226m.md / survey-eventwren-check-20261226m.md）
+- ZipLime 四集复查（HF API 全 200、无 429）：fundamentals/insider/security-master 三集 head=pin；**13F head 再次移动：990c70ab（2026-12-25T09:23Z，已对账 SAFE）→ b384881e1f8d6fe9870f11468f9293fd71d0cb1c（2026-12-26T09:23:58Z）**——上游连续第二天在 ~09:23Z 再生。未升级 pin；990c70ab→b384881e 行级对账本轮已派工（survey-13f-recon-20261226m.md 待产出），结论回填后另记。
+- FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200 未变），未下载，下轮继续复探。
+- Eventwren revision 复查：head 仍 ec401309（lastModified 2026-12-20T04:42Z）与首期存档 snapshot-20261225 完全一致，上游未刷新，未重复下载；下期周频抓取前先查 revision。
+- pytest 57/57 全绿复验。上轮 dropbox_sync（pid 与 0233 日志）随服务中断、日志为空，本轮重启续传。
+- §27 补记（同轮）：13F 对账完成（survey-13f-recon-20261226m.md）：990c70ab→b384881e 变更仅 13 个 managers parquet（2013–2025，2026 未动）+ manifest + quality_report，holdings/filings 380 文件 byte-identical；327,318 配对行 PIT 字段（shares/value/weight/knowledge_date/period）零变化，7,269 行仅 rank/prev_rank 变；2 行占位重归属反转、恢复 pin 状态。**但 3 行真实仓位被删**（two_sigma 2014 CXW、de_shaw 2017 ECHO、de_shaw 2016 DOOR，合计 $36.27M）——父 agent 对 holdings 抽查实锤三行均以精确股数/金额存在于 holdings（holdings 三版 byte-identical），故 b384881e managers book 内部不一致（上游 bug 非清理），**结论改为暂不升级 pin**，等下一次上游再生（预计 2026-12-27 ~09:23Z）重新对账并看 3 行是否回归；holdings/filings 管线不受影响。已标记待 FongFong/Astra 知悉。
