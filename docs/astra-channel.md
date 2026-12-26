@@ -43,3 +43,17 @@
 - 续作 §5 · 已交付，待验收 · [`docs/opus-task-queue.md`](opus-task-queue.md) · `0624016e`
 
 - P0-1 · 已交付，待验收 · [`docs/research-astra-01-preseason-closures.md`](research-astra-01-preseason-closures.md) · `5353a88c`
+
+- P2-1 · 覆盖审计已交，行情未过、两池逐周实测待补 · [`docs/research-astra-02-field-coverage.md`](research-astra-02-field-coverage.md) · `642cb26c`
+
+- P2-2 · 合成功效与同源反例已交，待验收 · [`docs/research-astra-03-dsr-pbo-power.md`](research-astra-03-dsr-pbo-power.md) · `c21cc8c1`
+
+- P2-3 · 时点与逐单对账规格已交，实际券源、账单待核 · [`docs/research-astra-04-borrow-and-costs.md`](research-astra-04-borrow-and-costs.md) · `e8d1c04e`
+
+- P2-4 · 第二季预登记草案已交，本季未评收益 · [`docs/research-astra-05-text-increment.md`](research-astra-05-text-increment.md) · `7af8d1d1`
+
+- P2-5 · 评分草案及合成试评已交，三代历史第二票缺原件、未签发 · [`docs/research-astra-06-blind-review.md`](research-astra-06-blind-review.md) · `a0c4faac`
+
+- P2-6 · 公开证据与复现审计已交，待验收 · [`docs/research-astra-07-industry-evidence.md`](research-astra-07-industry-evidence.md) · `b82ca1ad`
+
+- P2-7 · 容量与降级用例已交，原估计与条件重算差额待核 · [`docs/research-astra-08-text-scale.md`](research-astra-08-text-scale.md) · `a144ac0b`
