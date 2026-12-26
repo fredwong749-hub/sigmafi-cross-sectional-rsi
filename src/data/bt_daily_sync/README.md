@@ -4,10 +4,16 @@
 `/SigmaFi-Data` 分类目录。bt 每天都更新，所以同步按**交易日增量**跑：
 一天一个目录、一份 manifest、对账后才算数。
 
-> 状态（2026-12-24）：**脚本已写好并本地干跑/单测通过，bt 尚未接通**
-> （等管理员把 Muse 的 SSH 公钥加到三跳 fong 账号）。远端 reader 按
-> `access/DATA.md` 与 handbook 快照的接口写，接通后需做一轮联调再注册 cron。
-> 不要把"脚本就绪"读成"已在同步"。
+> 状态（2026-12-26）：**bt 已接通（SSH 三跳直连），联调完成**。验证报告
+> 4 处 SDK 签名差异已修复（features.read 按表 id、universe 显式
+> all_common、security_master 改 reference.securities、short_interest
+> reader 补齐），另修 load_universe 的 polars to_list 与 panel 全名单
+> DataMissing 两处实测 bug；最近 5 个交易日 P1 全集联调通过（每天
+> 19 ok + 2 skipped:no-reader，sha256 本地校验全过）。Tier A P1 全量
+> 回填（2018-01-02 起）已在 bt 侧启动，详见
+> `bt-sync-integration-20261226.md`。**cron 仍未注册**——回填验收后
+> 再注册；本地编排器的 Dropbox 上传段未启用（internal 数据不进
+> Dropbox 公开目录，回填先落本地 warehouse/raw/sigmafi-bt/）。
 
 ## 搬什么：优先级（hill climbing 备料顺序）
 
