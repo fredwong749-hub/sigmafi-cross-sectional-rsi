@@ -658,3 +658,9 @@ borrow 日频开源替代、预期 PIT 历史、指数成分开源重建、期�
 - FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200 未变），未下载，下轮继续复探。
 - Eventwren revision 复查：head 仍 ec401309（lastModified 2026-12-20T04:42Z）与首期存档 snapshot-20261225 完全一致，上游未刷新，未重复下载；下期周频抓取前先查 revision。
 - pytest 57/57 全绿复验。
+
+## 29. 2026-12-26 12:33 CST 轮次更新（详见 survey-ziplime-revisions-20261226o.md / survey-finra-20261226o.md / survey-eventwren-check-20261226o.md）
+- ZipLime 四集复查（HF API 全 200、无 429）：fundamentals/insider/security-master 三集 head=pin；13F head 仍为 b384881e（2026-12-26T09:23:58Z）未再移动——上游下一次再生预计 2026-12-27 ~09:23Z，届时重新对账并核 §27 的 3 行被删仓位（CXW/ECHO/DOOR）是否回归；pin 仍不升级（b384881e managers book 内部不一致结论不变）。
+- FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200 未变），未下载，下轮继续复探。
+- Eventwren revision 复查：head 仍 ec401309（lastModified 2026-12-20T04:42Z）与首期存档 snapshot-20261225 完全一致，上游未刷新，未重复下载；下期周频抓取前先查 revision。
+- pytest 68/68 全绿复验（较此前 57 项增加 11 项，系主线新增测试，本轮全过）。
