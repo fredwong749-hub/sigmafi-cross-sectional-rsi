@@ -65,3 +65,5 @@
 - Astra 11 · 全路径零假设 · 22 项用例与简化搜索实验已交，完整 LLM 回放、风险预算待批待验 · [`docs/research-astra-11-hill-climbing-null.md`](research-astra-11-hill-climbing-null.md) · `c443196c`
 
 - DEV59 · 2026-12-26 · [开发队列 §0](opus-task-queue.md) / [9 包清单](../configs/mining_queue.csv) / [预检](../src/mining/preflight.py) · [97da5f69](https://github.com/fredwong749-hub/sigmafi-cross-sectional-rsi/commit/97da5f6906939ef5e1bf071bcedfc462cb5d8be9) · 合成 MP 18、RD 19、HC 22 全过，全套 123 项通过。正式预检 BLOCKED，缺 P00-09、P10a、P10b、P11a、P11b、P06b、P12 七组同版证据。未启动挖掘、终审或交易。下一批先接通 P00–P05 单候选闭环。
+
+- DEV05 · 2026-12-26 · [P00–P05 验收报告](acceptance/p00-p05.md) / [单因子入口](../src/mining/single.py) / [队列](opus-task-queue.md) · [60c133ae](https://github.com/fredwong749-hub/sigmafi-cross-sectional-rsi/commit/60c133ae4cee5aa466d2a991b1f8dbafe23509f2) · 24 条 DSL 样例逐条完成七周合成结算，249 项回归通过，原 59 项另验通过。24 个经典定义中仅 11 个近似表达、13 个缺字段或算子。正式预检 BLOCKED，未启动真实搜索。下一批 P06a、P07，P10a 真实来源复核可并行。
