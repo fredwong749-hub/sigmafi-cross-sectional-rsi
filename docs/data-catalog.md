@@ -638,3 +638,10 @@ borrow 日频开源替代、预期 PIT 历史、指数成分开源重建、期�
 - FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200 未变），未下载，下轮继续复探。
 - Eventwren revision 复查：head 仍 ec401309（lastModified 2026-12-20T04:42Z）与首期存档 snapshot-20261225 完全一致，上游未刷新，未重复下载；下期周频抓取前先查 revision。
 - pytest 复验见 LOOP-STATE 本轮日志。
+
+## 26. 2026-12-26 02:33 CST 轮次更新（详见 survey-ziplime-revisions-20261226l.md / survey-finra-20261226l.md / survey-eventwren-check-20261226l.md）
+- ZipLime 四集复查（HF API 全 200、无 429）：fundamentals/insider/security-master 三集 head=pin；13F head 仍为 990c70ab（lastModified 2026-12-25T09:23Z）未再移动，未升级（待 Dropbox 打包收尾 + FongFong/Astra 确认）。
+- FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200 未变），未下载，下轮继续复探。
+- Eventwren revision 复查：head 仍 ec401309（lastModified 2026-12-20T04:42Z）与首期存档 snapshot-20261225 完全一致，上游未刷新，未重复下载；下期周频抓取前先查 revision。
+- pytest 57/57 全绿复验。上轮 dropbox_sync 已完成（uploaded=2 skipped=4891 failed=0），当前无同步进程。
+- bt 验证后续（bt-verification-20261226.md 已落盘）：bt_daily_sync 4 处签名差异待改（features.read 按特征名、load_universe 显式 all_common、reference.security_master→securities 候选、short_interest reader 已确认 fundamentals.short_interest；labels.forward 产品不存在须自建）——代码归 Opus 分工，待联调排期。
