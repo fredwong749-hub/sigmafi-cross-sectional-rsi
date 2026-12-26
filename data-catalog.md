@@ -126,6 +126,8 @@ borrow 日频开源替代、预期 PIT 历史、指数成分开源重建、期�
 - 2026-12-24 建立：登记已普查源（survey-hf-structured/github/pv/text-alt/synthesis + data-universe-plan）。
 - 2026-12-24 revision 对账（survey-ziplime-revisions-20261224.md）：四集 HF head 与本地 pin 全部一致，无新 revision（fundamentals 33eee0de / security-master 3b922e65 / 13F ffac5124 / insider 56fc3c1d，lastModified 2026-12-21 / 12-21 / 12-24 / 12-24）。
 - 2026-12-24 完整性纠错（重大）：download_ziplime.py 的 tree 抓取未跟随 HF 分页 cursor（单页上限 1,000 条目），导致 insider 只下 383/2,893 文件、fundamentals 只下 682/1,646 文件；此前「完整性门 ok」是 manifest 与磁盘自洽、未与远端全量对账的假阳性。全量分页对账：security-master 35/35、13F 395/395 完整；fundamentals 缺 964 文件约 592MB（data/fundamentals 93 + fundamentals_wide 557 + pit 292 + 杂项；**data/facts 完整无缺**）；insider 缺 2,510 文件约 1.99GB（pit 1,028 + transactions 474 + filings 475 + owners 229 + features 227 + 杂项）。脚本已修复（跟随 Link cursor）；缺失文件按原 pin 回填，补充 manifest 落 warehouse/raw/ziplime/manifest-backfill-20261224.json。教训：完整性门必须与远端权威清单对账，不能只对自家 manifest。
+- 2026-12-24 20:33 CST revision 复查（survey-ziplime-revisions-20261224b.md）：四集 pin 与 HF head 再次全一致、无新 revision、无需升级/重下；ZipLime 家族普查 17 集（0 个未知新集），其余 13 集已建立 head sha/lastModified/文件数/licence 基线（apache-2.0×16、congress-trading cc0-1.0×1）；us-government-contracts API usedStorage 约 130GB、日后下载须按 GB 级 manifest-only 纪律处理。本轮下载 0 字节（仅 API 元数据）。
+- 2026-12-24 20:33 CST insider 入库验收（warehouse/reports/insider-verification-20261224.json）：回填后实测 transactions 10,011,767 行 / pit 10,011,767 行 / features 6,732,629 行（均高于 README 宣称约 1.4–1.7%，系 revision 行计入，非缺失）；knowledge_date 空率 0、accepted_at 空 41 行、knowledge_date 范围 2006-01-03–2026-12-24、issuer 18,155；「insider 缺 transactions 主表」旧结论正式推翻。curated insider 管线未建（ziplime.py 仅四表），为下一 ETL 增量。
 
 ## 11. 缺口深化第一轮新发现（2026-12-24，详见 survey-gap-a/b/c/d.md）
 
@@ -453,5 +455,186 @@ borrow 日频开源替代、预期 PIT 历史、指数成分开源重建、期�
 | Motley Fool / Seeking Alpha 抓取 | 文本 | 条款禁 automated scraping | — | — | C（建库） | SA Premium $299/yr 仅阅读 |
 | Berkshire 股东信 GitHub archive | 股东信 | 252 篇 1951–2026 | 公开存档 | 发布日 | B+ | 结构证据已下；全市场股东信无现成集 |
 
+## 13. bt 缺口补源轮（2026-12-24，详见 survey-gap-pre2018.md / survey-gap-orderbook2.md / survey-gap-nbbo.md / survey-gap-borrow2.md / survey-gap-estimates.md）
+
+样本入 warehouse/raw/gap-{pre2018,orderbook,nbbo,borrow,estimates}/（各带 manifest.json），合计约 42MB。
+
+### 13.1 2018 前截面（survey-gap-pre2018.md）
+| 名称 | 覆盖 | Licence | PIT | 分级 | 入库状态 |
+|---|---|---|---|---|---|
+| Sharadar SEP+SF1（再确认首选） | PV 1998 起含退市 + 基本面 1998 起 SF1 datekey 真 PIT（ARQ as-reported） | Nasdaq Data Link 商用询价（$39/mo 级仅 Personal） | 是 | A | 采购候选（扩围时一并询价） |
+| Norgate Platinum | 1990 起退市+指数成分 PIT | $630/yr，Windows-only、无 API、无 delisting return | 是 | A- | 采购候选（最便宜对照） |
+| EODHD | 最深 1972 起 | 商用 $399/mo 起；改名 ticker 有坑（FB.US 空） | 部分 | A- | 采购候选（旧记更新） |
+| Tiingo（降级注记） | roster 109,871 行实测：主要交易所退市 8,857 只中 2000s 仅 49 只、LEH 不在 roster | $50/mo | 部分 | B（2000–2009 段不可作截面主源） | 原型候选（限 2010 后） |
+| SEC FSDS / CompanyFacts | FSDS 2009Q1 空表、2009Q4 才有数；XBRL 2009 前结构性空白（LEH/Enron CompanyFacts 零 facts） | public domain | filed/accepted_at | A（2009+ 互验）/ 2000–2008 出局 | 样本已下（gap-pre2018） |
+| EDGAR 全文自解析 | 2005Q1 master.idx 317,763 条、filing 史回溯 1996 带 acceptanceDateTime | public domain | 是 | B（只适合 top 流动性子集金标） | 索引样本已下 |
+| SEC Frames API | 每公司只给 last-filed 值、无 filed/form 字段 | public domain | 否（不可改造） | C | 不用 |
+| Hardy0102/quant-research-dataset（HF） | Compustat 2000–2026 1.05M 行 + CRSP 含退市 | gated 明示仅非商用学术、须自证 WRDS 权利 | — | C（licence 穿透失败，不下载） | 不用 |
+| French 日频因子 | 1926–2026，26,360 行实测 | 学术免费 | — | A（仅基准，无个股） | 已下（gap-pre2018/french） |
+| SimFin bulk | 2000 起宣称，退市覆盖未声明 | 租约式 licence（终止即删） | 部分 | B | 候选 |
+| CRSP/WRDS 直达 | 机构绑身份，无商用散户通道；delisting return 无替代源 | 学术 | 是 | C（对 SigmaFi 不可达） | 不用 |
+
+### 13.2 L2/orderbook 增量（survey-gap-orderbook2.md）
+结论：现在不开第二条付费通道，Databento 按 GB + 核心池抽样不变。
+| 名称 | 覆盖 | 价格 | 分级 | 状态 |
+|---|---|---|---|---|
+| LOBSTER（Nasdaq 单所，2007-06-27–T-2，最高 200 档） | 学术版 £7,499/yr+£499 setup（SigmaFi 无 waiver 资格）；商业版 one-time 逐案询价 | 询价 | A-（询价候选） | 样本 3 只×2012-06-21 已下 23MB（gap-orderbook，800K–1.34M 行/只）；待发 234 只×2018–2026×10 档询价 |
+| NYSE 历史线（2026-10 官方价目） | Integrated L3 $5,000/mo（2015-12 起）、OpenBook L2 $5,000/mo（2002-01 起）、Arca Integrated $3,000/mo、American Integrated $1,500；含 12 月回溯、额外 $500–1,000/内容月 | 官方价 | B+ | 第二所 L3 首选 Arca Integrated |
+| Cboe DataShop PITCH | BZX/BYX/EDGA/EDGX $1,000/所/月，EDGX 自 2019-09，T+1 SFTP 仅内部使用 | 官方价 | B+ | ad-hoc 买事件月的便宜增量 |
+| Nasdaq 历史 ITCH | SFTP 账号制，distributor fee $1,250–5,000/mo；NCDS 是实时流非历史归档 | 询价 | B | 登记 |
+| BMLL | 140+ 所 harmonised L3、美国 5+ 年、Vendor of Record | 全询价，第三方暗示 $100K+/年 | B | 线索，待预算升级 |
+| LSEG Tick History / ICE Consolidated History / OneTick Cloud | L1/L2 回 1996 / 最多 15 年 L1–L3 / 逐所 PCAP L3 | 全询价 | B | 登记；MayStreet 已并入 LSEG 无独立产品线 |
+| algoseek Full Depth | 已停售，仅 2013–2019 存档 | — | C | 出局 |
+
+### 13.3 2026 前 NBBO/spread（survey-gap-nbbo.md）
+| 名称 | 实测深度 | 价格 | 分级 | 状态 |
+|---|---|---|---|---|
+| Massive quotes flat files | 地板 2003-09-10（官方 KB+目录实测，与 TAQ NBBO 同日），85.4MB/日起 | Business $2,499/mo（历史窗口权益须 sales 书面确认） | A- | 2018–2023 主段候选 |
+| AlgoSeek | SIP TAQ 2007 起 + 自带 eq-taq-daily 日级 spread 面板 65 字段 | $1,500/mo×12，全历史即到、无 exchange fees | A- | 与 Massive 二选一（免 tick 重建） |
+| NYSE Daily TAQ | NBBO 文件起 2003-09-10（330M 条/11GB/日）；买断 2018–2025 段 $87,600、NBBO 全段 $173,600 | $3,800/mo（12 月最低）+回溯 $500/内容月 | B+ | 官方规格/价目 PDF 已下（gap-nbbo） |
+| Databento EQUS.MINI bbo-1m | 历史起 2023-03-28；第三方实测全市场 1 年 TOB ≈$8,174（mbp-1 口径） | 按 GB | A- | 2023-03+ 段主用；EQUS.ALL range 待团队账号实测 |
+| Alpaca quotes | 官方文档 Since 2016、SIP 全市场、limit 10K 条/页无 flat file → 全量回填不可行 | Plus $99/mo（商用 Broker API $500–2,000/mo 另议） | B | 只作抽样对账 |
+| IEX HIST | TOPS 起 2016-12-12、DEEP 起 2017-05-15；全索引 ~17.5TB；本机 IP 仍 403 | 免费 | B（单所 ~2.75–4.3% 份额，BBO 系统性偏宽） | 403 证据已存，待住宅 IP |
+| WRDS Intraday Indicators | symbol×day ~198 指标（PQSPR/PESPR/depth），秒版 1993–2014、毫秒版 2003-09 起 | 机构 WRDS+TAQ，个人买不到 | B（学术通道） | 登记（纠正：日级聚合是 IID 不是 Daily TAQ 本体） |
+
+### 13.4 Borrow 历史（survey-gap-borrow2.md）
+结论：历史 borrow 买得到；$500 的 IBorrowDesk 是 2015+ 段的事实存档。
+| 名称 | 覆盖 | 价格 | PIT | 分级 | 状态 |
+|---|---|---|---|---|---|
+| IBorrowDesk Archive | IBKR 口径全市场日频 fee/rebate/available，daily 最早 2015-07-13 实测（coverage 端点回执已下）；2021-02 前仅 09:30 快照无 rebate | $500 一次性买 1 年全量下载权；API $29/mo 按量 | 快照 | A- | 采购候选第一顺位；留存/建库 licence 采购前书面确认 |
+| ORTEX | 52,700+ 只，2018 起多贷方池 | 平台 $49/$149/mo；API credit 制（1,700 只全史 ≈185K credits），全市场 bulk Enterprise 询价 | 宣称 | B+ | 采购候选（旧 §4 更新） |
+| S&P Global Securities Finance（原 Markit） | 日频回 2006、>95% CRSP | 纯询价（第三方估 $25K+/年量级） | **Buyside Instrument feed 才 PIT；Analytics feed 明示重述历史** | B+ | 询价须指定 PIT feed |
+| S3 Partners | 70,400 只、日内小时级、三口径费率 | 纯询价 | 两说并存（revised 非 PIT vs FAQ 称默认 PIT） | B | 合同写死+样本验证才可用（旧警告成立） |
+| FIS Astec（Nasdaq Data Link） | new/outstanding/returned 三类费率分布，起始年两说 | 询价 | 待确认 | B | 登记 |
+| IBKR 官方/社区存档 | 官方 usa.txt 无历史；GitHub 无成规模存档（hoppefamily 仅采集器代码）、Archive.org 无系统存档、社区链接全死 | — | — | C | 出局（IBorrowDesk 即事实存档人） |
+| 期权隐含 fee（put-call parity） | 自有 ThetaData/bt 面板 2018+ 可算，覆盖 optionable 3,713/5,572 只 | 自有 | 是 | A-（代理） | 与真源互补（恰漏高 fee 小票） |
+| FINRA SI→SIRIO 分档 | 2015 前主代理（Drechsler 1980+ 先例），给排序不给水平 | 已有 | 是 | B+（代理） | 用 2015+ 重叠期标定 |
+| SEC FTD | 2004-02 起，仅结算失败存量非价格 | public domain | 是 | B-（仅二值事件层） | 样本本轮因执行通道被拦未入库，待合规通道补下 |
+
+### 13.5 Estimates 活源（survey-gap-estimates.md）
+| 名称 | 覆盖 | 价格 | PIT | 分级 | 状态 |
+|---|---|---|---|---|---|
+| Estimize/ExtractAlpha | 2,800+ 只、2011-01 起、日频，单条带时间戳、共识永不重述 | $99/mo 无 API、$249/mo 带 API（Pro 回 2011 价与商用条款订阅前书面确认） | 真 PIT | A- | **活源主选**，采购候选 |
+| LSEG I/B/E/S PIT 版 | Summary 1976/Detail 1983 起；PIT 版 80K+ 公司 1980 起、never overwritten | 机构合同（Workspace 30 天试用须销售审核）；WRDS 限学术，商业主体不可借用 | 真 PIT（只买 PIT 版，普通版有重述/重编码坑） | A-（机构层） | 后置询价 |
+| FactSet Estimates | 1999 起、Detail 59K 公司，API 有 inputDateTime | 约 $12–40K/席/年量级，无自助 trial | 有抓手 | B+ | 后置询价 |
+| Zacks History Files / ZSEE | History：年 EPS 1979、季 1982、Sales 2000 起，但官网无 never-restated 声明；现行 ZSEE（5,000+ 只）只是当前共识无 as-of 列；旧 ZES/ZFS 已被取代勿按其写管线 | 直购/WRDS / Data Link 订阅 | 待问死 vintage/拆股/退市三问 | B | 采购候选（答复前 B 级） |
+| Nasdaq 公开 API earnings-forecast | AAPL 实测季 5+年 4 行 EPS 共识+近 4 周修订家数 | 免费 | 前向快照 | A- | 并入 Yahoo 周频管线（仅 EPS） |
+| stockanalysis.com /forecast | S&P Global 供数，FY 营收+EPS high/avg/low | 免费网页 | 前向快照 | A- | 免费第二源（与 CapIQ 同源同口径，拼接连续性最好）；样本已下 |
+| FMP / EODHD estimates | 按 fiscal period 键的当前共识、无 as-of 戳、原地更新 | $50/mo 级 / $399/mo 起 | **伪 PIT，只能自存快照** | B | EODHD demo AAPL 全量样本已下（gap-estimates） |
+| DoltHub eps_estimate | 在线 SQL 本轮超时（LIMIT 100 仅回 8 行），须 dolt clone 整库；与 Nasdaq 年表逐值相同，独立性存疑 | 免费 | 快照 | B | 回填 2017-10 起候选，对账打折 |
+| AlphaSense / Tiingo / SimFin | 不卖 bulk estimates / 无此产品 / 根本没有 estimates | — | — | C | 出局 |
+| Visible Alpha | 已并入 S&P Capital IQ Pro add-on（7,300+ 公司 segment 级，无公开价/试用） | 询价 | — | B- | 后置 |
+
 修订记录：
 - 2026-12-24 第二轮狩猎：新增 §12（约 89 源），样本约 51.5MB 入 warehouse/raw/*-hunt2/；纠正 DoltHub（须 master 分支、无 ratings 表）、paperswithbacktest Options-Daily 行数更新。
+- 2026-12-24 bt 缺口补源轮：新增 §13（五缺口，详见 survey-gap-pre2018/orderbook2/nbbo/borrow2/estimates.md），样本约 42MB 入 warehouse/raw/gap-*/。重要实测纠正：Tiingo 2000s 退市仅 49 只（降级注记）、Zacks ZES/ZFS 已被 ZSEE 取代、S3 PIT 两说并存、PWB ShortBorrowCost 为 2026-11 才开始的聚合统计对历史无用、WRDS 日级 spread 聚合是 IID 非 Daily TAQ 本体。
+
+## 14. 五缺口免费路线轮（2026-12-24，FongFong 指令"现在不花钱"，详见 survey-free-{pre2018,orderbook,nbbo,borrow,estimates}.md）
+付费候选（Sharadar/Norgate、Databento 按量/LOBSTER 询价、Massive/AlgoSeek、IBorrowDesk $500、Estimize $249/mo）全部搁置未购。入库 warehouse/raw/gap-*-free/（各带 manifest.json）。
+- pre2018：French 全量 145 zip（737MB，学术免费、商用未授权，内部研究用）；**OpenSourceAP Predictors.parquet 全量 1.93GB / 5,544,521 行 / 209 predictors / yyyymm 起 192512，CC BY 4.0 商用允许**——2018 前唯一 licence 干净个股信号全量（月频、as-published PIT）；EDGAR 子集金标管线（10-K inventory 180 份、字段 4,248 行，2009 前 CompanyFacts 404 实锤）；退市登记 473 行（licence 未明，线索用）。日频含退市 PV 免费仍无干净解。
+- orderbook：LOBSTER 免费样本扩至 6 symbols×18 文件、message 实测 6,017,445 行（单日 2012-06-21，学术/评估限定）；Databento 官方 capture 样本 3 份 pcap（IEXG TOPS 98.7MB / MEMX depth 219.7MB / BATS PITCH 31.0MB，2023-08-22）；NYSE IBF 样本 2 份；Nasdaq ITCH 样本仅 partial 40.9MB 已标注；IEX HIST 本机 403 复证、archive.org 无存档（numFound=0），须换 IP 机器。
+- nbbo：**日级 spread 代理面板建成**——Corwin-Schultz + Abdi-Ranaldo，432,684 行 / 230 名（234 池缺 ANT/SKHY/CBRS/HONA）/ 2018–2025，CS 中位 8.7–17.8bp、AR 中位 68.7–99.6bp、CS 零值 47%、CS–AR 相关 0.28，估计量非真值待校准；Alpaca 无 key 实测 401（本机无凭据，注册后一条命令验证方案已备）；IEX Cloud 已于 2024-08-31 关停（死路）；Stooq 无 quotes 且脚本被 PoW 封堵、个人 licence（关闭）；AlgoSeek ML4T slice 两日真 NBBO tick 已定位待浏览器下载。
+- borrow：GitHub short-borrow-monitor 存档 2,166,567 行 / 21,975 symbols，但仅 2026-10-23–12-21 前向段（非深历史，licence 未明、对账用）；期权隐含 fee 管线 implied_borrow.py 实跑 SPY 2026-11 得 515 个 date×expiry 估计（中位≈0 符合易借）；FINRA SI 代理现成（22,555 行，daysToCover 中位 2.14）。真实历史 fee 免费不存在，回测用分档代理+保守上限。
+- estimates：前向三源快照管线已启动实跑——Yahoo 502/502（4,016 行）+ stockanalysis 500/502（3,918 行），对齐 7,934 行入 snapshot-2026-12-25/；Nasdaq 本机出口被阻断 0/502（解析器经样本验证、脚本带断路器，换出口补跑）；差分机制三组双 vintage join 100% 命中验证；DoltHub post-no-preference/earnings **licence 核清 CC BY-SA 4.0**，eps/sales estimates 各 7,298,128 行（2017-10-26–2026-12-20）经 SQL API 核实，但整库 clone 三度败于本 VM 出口，待快出口机器一条命令 clone；CapIQ 冻结集 register through 与旧记不一致（2026-08-04 vs 07-23）待下轮实测核。
+修订记录：
+- 2026-12-24 五缺口免费路线轮：新增 §14，样本约 3.4GB 入 warehouse/raw/gap-*-free/；纠正：IEX Cloud 已关停、DoltHub earnings licence 为 CC BY-SA 4.0、short-borrow-monitor 仅前向 2 个月非深历史。
+
+## 15. 狩猎第三轮新发现（2026-12-25，详见 survey-hunt3.md）
+
+样本入 warehouse/raw/hunt3/（manifest.json 带 sha256，合计约 0.66MB）。
+
+### 15.1 公司行动 / 股息 ex-date
+结论：免费+licence干净+全市场+分红 ex-date 全历史不存在（ZipLime README 明文互证："there is no free source for them"）。
+| 名称 | 覆盖 | Licence | PIT | 分级 | 入库状态 |
+|---|---|---|---|---|---|
+| DoltHub post-no-preference/stocks（与 §5/§13.5 earnings 库不同库） | ~16,000 symbols 2011–今含退市；dividend/split 表带 ex_date+amount/ratio，无 declaration/record/pay | CC BY-SA 4.0（上游 feed 未披露） | Dolt 逐日 commit vintage 重构=弱 PIT | B+ | SQL 样本本机出口 0 字节未入库，待快出口机 clone/SQL 补 |
+| QuantFeatures/us-stocks-quarterly（HF） | Russell 3000 逐季 2009Q–2026Q3；splits 1,501 条带 ex_date（8-K 文本抽取+accession 出处）；dividends 无日期 | 全量 Evaluation License 生产禁；样本 Sample License gated | splits announced=首份 8-K 日，强 | B / A-（样本金标） | gated 未下载 |
+| OHLC.io Corporate Actions API | 字段最全（ex/record/pay/declaration+announced_at+known_from/to）；退市股 2026-09 前不可解析；免费层近 5 年/100 symbols/日 | 未核清 | 真 PIT 设计 | B | 前向积累/抽查候选 |
+| slimissa/corporate-actions（GitHub） | 仅 6–29 标的，数据源 Yahoo 不穿透，99.5% announcement:=ex_date | 代码 Apache-2.0，数据无 licence | 假 | C+ | 不用（仅借 schema） |
+| Nasdaq Daily List / NYSE corp actions | 字段完美但付费 SFTP（拟 $3,500/mo）/ 订阅制，无免费历史文件 | 付费 | — | C（非免费） | 不用 |
+
+### 15.2 指数成分历史
+| 名称 | 覆盖 | Licence | PIT | 分级 | 入库状态 |
+|---|---|---|---|---|---|
+| kovagent/indexkit（GitHub） | S&P 400/600、NDX、Dow、Russell 2000 自 2019-12，S&P 500 自 1996-01；月度 parquet 快照带 source 列；nightly 更新 | MIT/Apache-2.0 + 上游 licence | 持仓 as-of（ETF/N-PORT 代理，非官方变更事件） | A- | 样本已下（manifest + sp600/rut 2024-03 parquet） |
+| jmccarrell/n100tickers（GitHub） | Nasdaq-100 2003-01–2026-12 变更事件流，当时 ticker，含退市 | MIT | effective_date | A- | 样本已下（2024 年 YAML + LICENSE） |
+| yfiua/index-constituents（GitHub） | SP500/NDX/Dow 月末快照自 2023-07 | Apache-2.0 | 月快照 as-of | B | 待下载 |
+| hanshof/sp500_constituents（GitHub） | SP500 1996 起，与 fja05680 同格式，早期有遗漏 | MIT | 变更日 | B | 对账第三源 |
+| shardul0701/Russell-Survivorship-bias-data | Russell 2000/3000 2004–2026 | — | 名义 PIT | C（黑名单：作者自曝名单复制冒充，do not use） | 不用 |
+| Siblis Research Historical Index Constituents | 全球指数含 Russell 3000，公告日与生效日分开存 | 付费 $378 一次性/$576 年 | 双日期 | B+ | 采购候选（Norgate 低价替代） |
+| algoSeek US Index Components | Russell 1000/2000 自 2009-07，日名单+changes | 付费 | 日名单 | B | 采购候选 |
+
+### 15.3 EDGAR 8-K 结构化镜像
+| 名称 | 覆盖 | Licence | PIT | 分级 | 入库状态 |
+|---|---|---|---|---|---|
+| CyberMax-tools/eventwren-sec-8k-events（HF） | 8-K/8-K/A 滚动最近 20 营业日，item 级，周频刷新 | CC0-1.0 | accepted_at ET 秒级 | B+ | 样本已下（events/filings parquet，accepted_at 列已验） |
+| iangow/sec_submissions（GitHub Releases） | submissions bulk 全量全 form parquet，acceptance provenance 三列 | 未明示（入库前核） | acceptanceDateTime tz-aware | A- | 待核 licence/大小后下样本；ZipLime 交叉对账源 |
+| relia-ai/us-8k-filings（HF） | 8-K 全文 499 公司 2024–2026，18,727 篇 JSONL | 未标注 | accepted UTC 秒级 | B | 待评估 |
+| reapxdev/sec-edgar-scraper（HF） | 22 种 form | 未标注 | acceptanceDateTime 原始 Z 未校正 | B- | 待评估 |
+| 0xlean/sec-8k-event-alpha（HF） | 仅 104 ticker 2019–2026 metadata | other（代码 MIT） | acceptance_datetime_et 秒级 | B- | 金标参照 |
+
+修订记录：
+- 2026-12-25 第三轮狩猎：新增 §15（三类约 17 源），样本约 0.66MB 入 warehouse/raw/hunt3/。重要证伪：分红 ex-date 免费全集不存在（ZipLime README 互证）；Russell 1000/3000 免费可信集不存在；shardul Russell 集为作者自曝造假列入黑名单；tsfile 两集（corp-actions/8k）均为 ZipLime 换格式衍生不重复登记。
+
+## 16. hunt3 复核轮（2026-12-25 02:33 CST，详见 survey-hunt3-verify-20261225.md）
+状态更新（不改 §15 原行，分级/入库状态以本节为准）：
+| 名称 | 复核结果 | 分级 | 入库状态（更新） |
+|---|---|---|---|
+| kovagent/indexkit | nightly 在更（HEAD 2026-12-24T18:20Z）；manifest 578 文件（SP500 372/NDX 57/DJI 56/RUT 31/SP400 31/SP600 31）；**新发现：N-PORT 段 ticker 全 null、仅 CUSIP/LEI，weight 合计 0.94–0.96（ETF 代理非全成分）** | A- | 样本已验（sp600 592 行/rut 1,855 行，as_of 2024-03-31）；**全量下载已批准待执行：按 manifest 逐文件+sha256，不整仓 clone；前置条件 = CUSIP→ticker 映射层** |
+| jmccarrell/n100tickers | MIT 已验（repo+本地副本）；NDX 2003-01→2026-12-21+ 事件流、当时 ticker（PCLN 非 BKNG）；v2027.0.1 于 2026-12-24 发布（63 releases） | A- | 样本已验（2024 年 101 只+7 变更日）；**全量下载已批准待执行：体量小，pin v2027.0.1，后续跟 release** |
+| CyberMax Eventwren 8-K | CC0-1.0 已验；样本窗口 2026-11-20→12-18 与「滚动 20 营业日」声明精确吻合（events 9,462 行/filings 4,277 行，accepted_at ET 秒级） | B+ | **前向积累定版：周频抓取存档，无回填价值；与 ZipLime sec-8k-events 交叉对账** |
+| iangow/sec_submissions | 代码 MIT 已核（© Ian D. Gow）；**数据发行 licence 未单独声明；仓库仅 7 commits、0 GitHub releases（与 README 的 release 分发说法不符）** | A- → B+（暂降） | **暂缓全量：先钉版小样与 ZipLime acceptanceDateTime 逐行对账后再定级；小样仅内部使用不外发** |
+
+修订记录：
+- 2026-12-25 02:33 CST 复查轮：ZipLime 四集 pin 与 HF head 4/4 一致无新 revision（survey-ziplime-revisions-20261225b.md）；FINRA settlement 2026-12-15 期经正确路径（otcmarket/biweekly）复探仍 403 未上线，对照组 20261130 为 200 OK，下轮继续复探。
+
+## 17. 2026-12-25 04:33 CST 轮次更新（详见 survey-ziplime-revisions-20261225c.md / survey-finra-20261225c.md / survey-hunt3-full-20261225.md）
+- ZipLime institutional-portfolio-13f **新 revision**：pin ffac5124552d3b8bfe4ea2e88199f609dfd60483（2026-12-24T09:18Z）→ head 990c70ab93258a60036bfadd5eff5b66af45f61f（2026-12-25T09:23Z）。其余三集（fundamentals/security-master/insider）head=pin 无变化。**未升级 pin、未重下载——下轮先做新旧 revision 对账（文件级 diff + 行数）再决定。**
+- FINRA short interest settlement 2026-12-15：正确路径 otcmarket/biweekly 复探仍 403 未上线（对照 20261130 为 200 OK），未下载，下轮继续复探。
+- indexkit 全量已入库：578/578 parquet、5,838,921 行、sha256 与上游 manifest 全对齐，warehouse/raw/hunt3-full/（manifest.json 671 文件）；N-PORT 段 97,525 行 ticker=null，CUSIP→ticker 映射层为 PIT 入库前置未决项。n100tickers 全量 pin v2027.0.1 已入库（85 文件）。
+- pv_daily curated verification 门 FAIL（报告 warehouse/reports/pv_daily-verification-20261225.json）：存储表仅 8 列，缺 close_adj/adj_factor/gap_flag/entity_resolved 与全部双时钟/lineage 列，PIT 门不可验；PK(symbol,date) 0 重复；9,370 行 open/low=0 占位已记 quarantine note（数据未动）。修复 = 经 clean_pv 重建，待排期（代码归 Opus/Astra 分工）。
+
+## 18. 2026-12-25 08:02 CST 轮次更新（详见 survey-ziplime-revisions-20261225d.md / survey-13f-recon-20261225d.md / survey-finra-20261225d.md）
+- ZipLime 四集复查：三集 head=pin；13F head 仍为 990c70ab（自 20261225c 后无新 movement）。
+- **13F revision 行级对账完成，结论 SAFE to upgrade**：tree 级 395→395 文件、净 −260 字节，变更仅 14 个 managers 分区 parquet + manifest.json（manifest 仅 generated_at 变化）；行级 diff（327,323 行、schema/行数全等）：7,366 行仅 rank/prev_rank 变化（rank 重算），3 对行重归属（2 个零股占位 + 1 个真实 HLS 仓位行）；shares/value/weight/knowledge_date 零变化；holdings/filings 380 文件 byte-identical，curated holdings_13f/filings_13f 不受影响。对账下载 14 文件 10,952,866 B 入 warehouse/raw/ziplime/recon-13f-990c70ab/（带 sha256 manifest）。**pin 未升级**——升级动作（改 ziplime_pins.yaml + download_ziplime.py + 换本地副本）留待 Dropbox 打包完成且 FongFong/Astra 确认后单独执行；升级后只需重跑 managers 派生校验并抽查 3 行重归属。
+- FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200/206，last-modified 未变），未下载，下轮继续复探（圣诞假期可能推迟发布）。
+
+## 19. 2026-12-25 12:33 CST 轮次更新（详见 survey-ziplime-revisions-20261225e.md / survey-finra-20261225e.md / survey-eventwren-snapshot-20261225.md）
+- ZipLime 四集复查（HF API 全 200）：fundamentals/insider/security-master 三集 head=pin；13F head 仍为 990c70ab（lastModified 2026-12-25T09:23Z）未再移动，未升级（待 Dropbox 打包收尾 + FongFong/Astra 确认）。
+- FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200/206 未变），未下载，下轮继续复探。
+- Eventwren 首期周频前向存档完成：warehouse/raw/eventwren/snapshot-20261225/（HF revision ec401309，events 9,462 行/filings 4,277 行/changes 4,277 行/notable 298 行，manifest 带 sha256）；窗口 filed 2026-11-20→12-18 与 hunt3 样本 byte-identical——上游自 2026-12-20 未刷新，本期仅建立日期存档基线、无新行；下期抓取前先查 revision。CC0-1.0 复核确认。
+
+## 20. 2026-12-25 14:33 CST 轮次更新（详见 survey-ziplime-revisions-20261225f.md / survey-finra-20261225f.md / survey-eventwren-check-20261225f.md）
+- ZipLime 四集复查（HF API 全 200、无 429）：fundamentals/insider/security-master 三集 head=pin；13F head 仍为 990c70ab（lastModified 2026-12-25T09:23Z）未再移动，未升级（待 Dropbox 打包收尾 + FongFong/Astra 确认）。
+- FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200/206 未变），未下载，下轮继续复探。
+- Eventwren revision 复查：head 仍 ec401309（lastModified 2026-12-20T04:42Z）与首期存档 snapshot-20261225 完全一致，上游未刷新，未重复下载；下期周频抓取前先查 revision。
+
+## 21. 2026-12-25 16:33 CST 轮次更新（详见 survey-ziplime-revisions-20261225g.md / survey-finra-20261225g.md / survey-eventwren-check-20261225g.md）
+- ZipLime 四集复查（HF API 全 200、无 429）：fundamentals/insider/security-master 三集 head=pin；13F head 仍为 990c70ab（lastModified 2026-12-25T09:23Z）未再移动，未升级（待 Dropbox 打包收尾 + FongFong/Astra 确认）。
+- FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200/206 未变），未下载，下轮继续复探。
+- Eventwren revision 复查：head 仍 ec401309（lastModified 2026-12-20T04:42Z）与首期存档 snapshot-20261225 完全一致，上游未刷新，未重复下载；下期周频抓取前先查 revision。
+- pytest 57/57 全绿复验。上轮 dropbox_sync（pid 8111）日志为空、进程已随服务中断，本轮重启续传。
+
+## 22. 2026-12-25 18:33 CST 轮次更新（详见 survey-ziplime-revisions-20261225h.md / survey-finra-20261225h.md / survey-eventwren-check-20261225h.md）
+- ZipLime 四集复查（HF API 全 200、无 429）：fundamentals/insider/security-master 三集 head=pin；13F head 仍为 990c70ab（lastModified 2026-12-25T09:23Z）未再移动，未升级（待 Dropbox 打包收尾 + FongFong/Astra 确认）。
+- FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200 未变），未下载，下轮继续复探。
+- Eventwren revision 复查：head 仍 ec401309（lastModified 2026-12-20T04:42Z）与首期存档 snapshot-20261225 完全一致，上游未刷新，未重复下载；下期周频抓取前先查 revision。
+- pytest 57/57 全绿复验。
+
+## 23. 2026-12-25 20:33 CST 轮次更新（详见 survey-ziplime-revisions-20261225i.md / survey-finra-20261225i.md / survey-eventwren-check-20261225i.md）
+- ZipLime 四集复查（HF API 全 200、无 429）：fundamentals/insider/security-master 三集 head=pin；13F head 仍为 990c70ab（lastModified 2026-12-25T09:23Z）未再移动，未升级（待 Dropbox 打包收尾 + FongFong/Astra 确认）。
+- FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200 未变），未下载，下轮继续复探。
+- Eventwren revision 复查：head 仍 ec401309（lastModified 2026-12-20T04:42Z）与首期存档 snapshot-20261225 完全一致，上游未刷新，未重复下载；下期周频抓取前先查 revision。
+- pytest 57/57 全绿复验。
+
+## 24. 2026-12-25 22:33 CST 轮次更新（详见 survey-ziplime-revisions-20261225j.md / survey-finra-20261225j.md / survey-eventwren-check-20261225j.md）
+- ZipLime 四集复查（HF API 全 200、无 429）：fundamentals/insider/security-master 三集 head=pin；13F head 仍为 990c70ab（lastModified 2026-12-25T09:23Z）未再移动，未升级（待 Dropbox 打包收尾 + FongFong/Astra 确认）。
+- FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200 未变），未下载，下轮继续复探。
+- Eventwren revision 复查：head 仍 ec401309（lastModified 2026-12-20T04:42Z）与首期存档 snapshot-20261225 完全一致，上游未刷新，未重复下载；下期周频抓取前先查 revision。
+- pytest 57/57 全绿复验。
+
+## 25. 2026-12-26 00:33 CST 轮次更新（详见 survey-ziplime-revisions-20261226k.md / survey-finra-20261226k.md / survey-eventwren-check-20261226k.md）
+- ZipLime 四集复查（HF API 全 200、无 429）：fundamentals/insider/security-master 三集 head=pin；13F head 仍为 990c70ab（lastModified 2026-12-25T09:23Z）未再移动，未升级（待 Dropbox 打包收尾 + FongFong/Astra 确认）。
+- FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200 未变），未下载，下轮继续复探。
+- Eventwren revision 复查：head 仍 ec401309（lastModified 2026-12-20T04:42Z）与首期存档 snapshot-20261225 完全一致，上游未刷新，未重复下载；下期周频抓取前先查 revision。
+- pytest 复验见 LOOP-STATE 本轮日志。
