@@ -697,3 +697,12 @@ borrow 日频开源替代、预期 PIT 历史、指数成分开源重建、期�
 - Eventwren revision 复查：head 仍 ec401309（2026-12-20）未刷新，未重复下载。
 - pytest 68/68 全绿复验。
 - bt 直传 Dropbox 状态（bt-direct-dropbox-20261226.md，主线 15:00 CST）：bt 出口上行实测 ≈1.9 MB/s（隧道塌陷速率的 30–45 倍），rclone v1.76.1 已装 bt；**卡在 FongFong 在 VM 浏览器完成 Dropbox OAuth 授权一步**（rclone authorize 等待中，token 未产生），授权后按报告 §4 先传 bt-sync 9 年 tar（/scratch 约 2027-01-02 清理）再传 CapIQ。CapIQ 本地 pull/pack 双驱动本轮 ps 未见进程（疑随服务中断），下轮核 state 后决定是否重启。
+
+## 34. 2026-12-26 bt 全量盘点与补备（详见 bt-full-inventory-backup-20261226.md）
+
+- 方法：register 178 集 × 实时 status（judged 2026-12-26T22:22Z，ok 146/frozen 23/idle 10/stopped 4/late 1）× 9 mount 逐目录 du 三方对账，全 178 集逐行分级（V1/V2/V3）入报告盘点表。
+- **Dropbox 配额基线（首次实测，rclone about）**：总 602.25 GiB / 已用 199.20 GiB / 剩 403.05 GiB；80% 红线 = 已用 481.8 GiB。本轮落地后预计 ≈228 GiB（38%），CapIQ 全传完 ≈326 GiB（54%），未触发护栏。
+- **register 外新发现**：`xbrl_facts`（EDGAR XBRL 财务事实，history 季度回溯 2009Q2 + 2026-10 起日更，3.0G，mount /data/market-data/xbrl_facts）；`edgar_filings/history`（filing.index 湖形态，季度 1980Q1 起，841M）；`reference/index_membership`（指数成分月度快照，6.8M）；`reference/cef_nav`、`reference/option_contract_lineage`；CapIQ 派生 1d 目录（capiq_quotes_1d 178M / capiq_market_cap_1d 791M / capiq_keydev 4.5G）；`reference/crypto_1m` 428M（与股票截面无关，不备）。
+- **本轮 V1 补备 12 包共 28.43GB**（bt 侧 tar+sha256 manifest，远端 /SigmaFi-Data/bt-platform/<包>/）：news-backfill（全文 1.90G）、news-archive、market-reference、edgar-filings、xbrl-facts、news-events、as-seen（2026-11-27 封存 tape）、form-13f（平台活源 5.36G）、form-adv、capiq-derived-1d、reference-core（45 个 reference 子目录 7.15G）、option-0dte-1m（指数期权分钟 quote/bar+parity+option_universe 6.81G）。上传队列 queue_upload2.sh 在 bt 后台（≤2 路并发纪律、逐文件 size 验收），报告时待 bt-sync 收尾后开传，断点/续跑见报告 §5。
+- **V2 聚合两件已上 Dropbox 并验收**：minute-daily-deriv-since2018（2,410,278 行，115MB）、option-daily-summary-top500（2,611,363 行，42MB），远端 /SigmaFi-Data/bt-platform/ 下 18 parquet + 2 manifest size 逐一一致。
+- 未备要点：strategy_signals/scores/book/signal_quotes（engine records 无批量 reader，V1 未备待专项）；原始 tick/逐笔/NBBO 秒级/greeks+bbo raw ≈1.1TB 为 V3 指针；tiger 2026 全 ticker 分钟 13.7G、option.market_eod 全 root 45G、湖基底三件（equity_activity 14G/research_universe_1d 8.7G/panel_1d 5.9G）为 V2 未备，理由与下一步在报告 §4。
