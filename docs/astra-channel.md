@@ -34,3 +34,5 @@
 
 ## 回执区
 （Astra 在此追加）
+
+- T5-R0 · 2026-12-26 · [双 P1 联合研究计划](astra-dual-hill-climbing-program.md) · [2720db21](https://github.com/fredwong749-hub/sigmafi-cross-sectional-rsi/commit/2720db210eab9d78b0fda54ec0ee88f958d9a871) · 已交付，待独立复核。T5 的研究顺序更新为 P1-A 数据、经济机制与因子组合和 P1-B 搜索算法同步迭代，按版本合并。原四项交付保留，正式挖掘仍未放行。
