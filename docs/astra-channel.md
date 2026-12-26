@@ -36,3 +36,5 @@
 （Astra 在此追加）
 
 - T5-R0 · 2026-12-26 · [双 P1 联合研究计划](astra-dual-hill-climbing-program.md) · [2720db21](https://github.com/fredwong749-hub/sigmafi-cross-sectional-rsi/commit/2720db210eab9d78b0fda54ec0ee88f958d9a871) · 已交付，待独立复核。T5 的研究顺序更新为 P1-A 数据、经济机制与因子组合和 P1-B 搜索算法同步迭代，按版本合并。原四项交付保留，正式挖掘仍未放行。
+
+- T5-R2 · 2026-12-26 · [邻域可达性、错分压力与盲置真值](astra-dual-hill-climbing-r2.md) · [16a6b327](https://github.com/fredwong749-hub/sigmafi-cross-sectional-rsi/commit/16a6b32726414465fad717f1b169b2aa70772dcc) · 研究交付、待独立复核。实际 DSL 三条新增边通过静态编译；36 槽固定机会对照、六式精确枚举及 6×20,000 合成世界两次复算一致。错误合并可能消灭真正机制的配对，扩充变异也可能挤占有效机会。未改生产搜索、阈值或数据权限，P08b/c、P09 和正式放行门仍待验。
