@@ -664,3 +664,16 @@ borrow 日频开源替代、预期 PIT 历史、指数成分开源重建、期�
 - FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200 未变），未下载，下轮继续复探。
 - Eventwren revision 复查：head 仍 ec401309（lastModified 2026-12-20T04:42Z）与首期存档 snapshot-20261225 完全一致，上游未刷新，未重复下载；下期周频抓取前先查 revision。
 - pytest 68/68 全绿复验（较此前 57 项增加 11 项，系主线新增测试，本轮全过）。
+
+## 30. 2026-12-26 14:33 CST 轮次更新（详见 survey-ziplime-revisions-20261226p.md / survey-finra-20261226p.md / survey-eventwren-check-20261226p.md）
+- ZipLime 四集复查（HF API 全 200、无 429）：fundamentals/insider/security-master 三集 head=pin；13F head 仍为 b384881e（2026-12-26T09:23:58Z）未再移动——上游下一次再生预计 2026-12-27 ~09:23Z，届时重新对账并核 §27 的 3 行被删仓位（CXW/ECHO/DOOR）是否回归；pin 仍不升级（b384881e managers book 内部不一致结论不变）。
+- FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 20261130 为 200 未变），未下载，下轮继续复探。
+- Eventwren revision 复查：head 仍 ec401309（lastModified 2026-12-20T04:42Z）与首期存档 snapshot-20261225 完全一致，上游未刷新，未重复下载；下期周频抓取前先查 revision。
+- pytest 68/68 全绿复验。
+- bt 续拉状态（bt-dropbox-sync-20261226.md，主线 14:33 CST 中止）：链路实测 0.04–0.07 MB/s 持续 10 分钟触发停机规则，2024–2026 三年 tar（3.72GB）未拉回、全量验收未执行、Dropbox 本轮零上传；bt /scratch 约 2027-01-02 清理，待 FongFong 在「等链路恢复重试 / bt 直传 Dropbox / 换机器拉」三选一拍板。
+
+## 31. 2026-12-26 CapIQ 平台快照登记（详见 capiq-inventory-20261226.md / capiq-dropbox-20261226.md）
+- 来源：bt 平台 `reference.company_snapshot`（S&P Capital IQ company snapshot 导出，导出日 2026-08-04，frozen 无 producer），物理副本 bt `/data/market-data/reference/capiq/`；licence 性质 = 平台 internal 数据，只进 Dropbox /SigmaFi-Data/capiq/，不进公开仓库。
+- 规模：83 张 manifest 表 + co_hgic 附带表 = 84 表目录，97.6 GB，12,873,208,668 行；分组 ownership 27.4GB / transcripts 22.0GB / estimates 16.2GB / prices 11.0GB / estimate_revisions 10.2GB / key_developments 5.8GB / market_cap 2.7GB / events 1.7GB / identifiers 0.65GB / short_interest 0.04GB。**无财务报表**（报表走 ZipLime/EDGAR）。
+- PIT：estimates/revisions 带 fromdate/todate 版本区间；vintage = 2026-08-04 导出。平台 manifest（2026-11-28 拷贝，逐文件 sha256）已回本地 warehouse/raw/sigmafi-capiq/manifests/，本地探针行数 83/83 与 manifest 一致。
+- 同步状态（2026-12-26 14:40 CST）：拉取+打包双驱动后台运行中（pull_driver.py 多趟循环版 / pack_upload.py，state 在 warehouse/raw/sigmafi-capiq/{transfer,dropbox}-state.json）；已验签并上传 Dropbox 9/84 表（identifiers 小字典表）；链路降级（实测 ~0.1 MB/s）为当前瓶颈。附带派生目录 capiq_keydev/capiq_quotes_1d/capiq_market_cap_1d 未拉（加工版，主表在队列）。
