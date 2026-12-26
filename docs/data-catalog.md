@@ -690,3 +690,10 @@ borrow 日频开源替代、预期 PIT 历史、指数成分开源重建、期�
 | JohnVeds15/sec-form4-insider-clusters（HF） | insider cluster 衍生信号 | 2026-09-27 起日更 jsonl | CC0-1.0 | 事件日 | B | 样本已下；全量版 Gumroad $19 未购 |
 | holdingsintel/holdingsintel-open-data（GitHub） | 13F | 2025-Q1 起季度，540+ 基金，逐行链 SEC filing | CC BY 4.0 | filing 链接 | B | 前向积累参照，未下载 |
 证伪：OperyaAI/Equity（16.7GB）主体为 DoltHub stocks/options（已登记）改打包+Kaggle 杂烩+Syncster research-only，定 B 衍生不下载；shardul0701 的 NQ100/SP500 survivorship 集与其已黑名单 Russell 造假集同作者，扩黑名单至其全系（C）；SpecStreamAI 13F 集仅 32KB teaser 样本（C）；fizland 集每集 6 行玩具（C）。
+
+## 33. 2026-12-26 16:33 CST 轮次更新（详见 survey-ziplime-revisions-20261226q.md / survey-finra-20261226q.md / survey-eventwren-check-20261226q.md）
+- ZipLime 四集复查（HF API 全 200、无 429）：fundamentals/insider/security-master 三集 head=pin；13F head 仍为 b384881e（2026-12-26T09:23:58Z）未再移动——上游下一次再生预计 2026-12-27 ~09:23Z，届时重新对账并核 §27 的 3 行被删仓位（CXW/ECHO/DOOR）是否回归；pin 仍不升级（b384881e managers book 内部不一致结论不变）。
+- FINRA settlement 2026-12-15：biweekly 路径复探仍 403 未上线（对照 200 未变），未下载，下轮继续复探。
+- Eventwren revision 复查：head 仍 ec401309（2026-12-20）未刷新，未重复下载。
+- pytest 68/68 全绿复验。
+- bt 直传 Dropbox 状态（bt-direct-dropbox-20261226.md，主线 15:00 CST）：bt 出口上行实测 ≈1.9 MB/s（隧道塌陷速率的 30–45 倍），rclone v1.76.1 已装 bt；**卡在 FongFong 在 VM 浏览器完成 Dropbox OAuth 授权一步**（rclone authorize 等待中，token 未产生），授权后按报告 §4 先传 bt-sync 9 年 tar（/scratch 约 2027-01-02 清理）再传 CapIQ。CapIQ 本地 pull/pack 双驱动本轮 ps 未见进程（疑随服务中断），下轮核 state 后决定是否重启。
